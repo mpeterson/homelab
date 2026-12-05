@@ -68,7 +68,7 @@ controllers:
       redis:
         image:
           repository: ghcr.io/valkey-io/valkey
-          tag: 9.0.4@sha256:bdf93f670fdb026eba9e2cf852c3fa8062f92e850fa181626c3b056e83ef04cf
+          tag: 9.2.1@sha256:1b0f8bddc9e92cfb06880738844dcfab84133c7b6a4825f5379cfcd7b8d53c70
         resources:
           requests:
             cpu: 5m
