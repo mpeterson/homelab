@@ -13,7 +13,7 @@ controllers:
       app:
         image:
           repository: barassistant/server
-          tag: 6.9.1@sha256:ec018029059e3c4ed64c5acb5bc255d8918ba22ec01da89ec3012355e9d1cd41
+          tag: 6.15.0@sha256:b1d5e059615a97ec61874800fffd4a50c198e88a4bdd775f6178c5fc8fb9cf52
         env:
           ALLOW_REGISTRATION: "true"
           APP_KEY:
@@ -70,7 +70,7 @@ controllers:
       app:
         image:
           repository: barassistant/salt-rim
-          tag: 5.8.0@sha256:fcb3496d26390bb31019fc768c1bb36c8d4cedf1e95d1609d94500e2eccf7bb5
+          tag: 5.14.0@sha256:58a3aed7f04e37aafe9e2465ce4c49b9790c5dc8541c685ed23a17ef18966bb6
         env:
           ALLOW_REGISTRATION: "true"
           API_URL: https://bar-api.lan.peterson.com.ar
@@ -116,7 +116,7 @@ controllers:
       app:
         image:
           repository: getmeili/meilisearch
-          tag: v1.55.0@sha256:ff546679970126f8822e15d1b6a06bfbff1f2ce2e43f810cfb5258012f92de5c
+          tag: v1.59.0@sha256:159db8c7967f7443f7f4b73fe0382e31cbdc27727641d9867d246c71685ad0e5
         env:
           MEILI_ENV: production
           MEILI_MASTER_KEY:
@@ -161,7 +161,7 @@ controllers:
       app:
         image:
           repository: valkey/valkey
-          tag: 9.1.2-alpine@sha256:48332870af354a799964c0012ae1194a0bf2bf894eb508f945810596dc2d8d11
+          tag: 9.2.1-alpine@sha256:89a978dab433c98ba6dfcd06cb94a8adb57ccc465306d35e4e03bd3ce5083b66
         probes:
           liveness: &cacheProbes
             enabled: true
