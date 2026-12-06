@@ -48,6 +48,13 @@ Keep PR descriptions up to date as the PR evolves. The description should only d
 **what the PR changes and why** — not the conversation, task context, or decisions that
 led to it. Update the description whenever commits are added or the scope shifts.
 
+CI Gate runs on `pull_request` with only `contents: read` permissions. Its label,
+title, and SOPS integrity checks require no secrets or write permissions; preserve
+the required check name `All CI gates passed`.
+Labeler retains `pull_request_target` for fork labeling with `pull-requests: write`.
+The repository Actions policy `Allow trusted PR labeling` permits that event only
+for `.github/workflows/labeler.yaml`.
+
 ### Code comments
 
 Keep comments minimal and factual. Explain *what* non-obvious code does, not the
