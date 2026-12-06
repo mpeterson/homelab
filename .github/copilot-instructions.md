@@ -144,6 +144,11 @@ When adding a new app, follow an existing app in the same tier as a template. Lo
 - `disableNameSuffixHash` is NOT used — hash suffixes enable automatic rolling updates on config changes
 - `spec.info` in app.yaml shows Chart and Image versions with `# renovate:` comments for automatic tracking
 - Routing uses Gateway API `HTTPRoute` (Cilium), not Ingress
+- Gateway API installs exactly seven version-matched upstream raw CRDs: standard
+  GatewayClass, Gateway, HTTPRoute, GRPCRoute, ReferenceGrant, BackendTLSPolicy,
+  and experimental TLSRoute to retain legacy served versions. Do not combine a
+  whole standard bundle with TLSRoute or add optional CRDs. Bootstrap installs
+  the same kustomization before Cilium; CRD versions must match Cilium's supported release.
 - ExternalDNS annotations use the GA prefix `external-dns.kubernetes.io/` (v0.22+ default)
 - Routes for services outside Kubernetes live with the Cilium gateway configuration.
   Keep backend Services and endpoint addresses SOPS-encrypted and render them
