@@ -80,6 +80,12 @@ just ansible playbook bind9/setup.yaml
 Keep credentials encrypted with SOPS even when the inventory repository is
 private. The Age private key must remain outside Git.
 
+The BIND playbook forwards public `.il` lookups to unfiltered Quad9 over
+port 53 while Bezeq authoritative servers are unreachable from the LAN.
+Other domains use normal recursion, and local zones are unchanged.
+On existing resolvers, apply just the forwarding rule with
+`just ansible dns --tags bind9_il_forwarding`.
+
 ### Home Assistant and Music Assistant external access
 
 The public HTTPRoutes in `kubernetes/infra/cilium/` expose Home Assistant at
