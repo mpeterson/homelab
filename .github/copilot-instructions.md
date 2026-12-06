@@ -149,6 +149,14 @@ When adding a new app, follow an existing app in the same tier as a template. Lo
   and experimental TLSRoute to retain legacy served versions. Do not combine a
   whole standard bundle with TLSRoute or add optional CRDs. Bootstrap installs
   the same kustomization before Cilium; CRD versions must match Cilium's supported release.
+- Cilium's `helmCharts.apiVersions` includes `gateway.networking.k8s.io/v1/GatewayClass`
+  to match bootstrap's Helm capability and render GatewayClass plus the native
+  Gateway ValidatingAdmissionPolicy/Binding. Preserve their Fail/Deny behavior:
+  v1 Gateway creates/updates using class `cilium` require exactly one certificate
+  reference per TLS Terminate listener across all namespaces.
+- Cilium 1.20 enables host-namespace-only socketLB and LB algorithm annotations
+  with Gateway API. Unchanged values do not imply unchanged runtime semantics;
+  validate baseline/promotion flows and policy verdicts without broadening policies.
 - ExternalDNS annotations use the GA prefix `external-dns.kubernetes.io/` (v0.22+ default)
 - Routes for services outside Kubernetes live with the Cilium gateway configuration.
   Keep backend Services and endpoint addresses SOPS-encrypted and render them
