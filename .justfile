@@ -5,6 +5,8 @@ set shell := ['bash', '-euo', 'pipefail', '-c']
 mod bootstrap "kubernetes/bootstrap"
 mod argocd "kubernetes/bootstrap/argocd"
 mod velero "kubernetes/infra/velero"
+[doc('Prepare Cilium hold and preflight manifests offline (never applies)')]
+mod cilium "kubernetes/infra/cilium"
 [doc('Manage Talos cluster configs (generate, diff, apply, validate)')]
 mod talos "talos"
 [doc('Run Ansible playbooks with the private inventory')]

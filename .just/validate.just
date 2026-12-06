@@ -37,6 +37,7 @@ kustomize:
     {{ _error_fn }}
     mise install --quiet
     cd "{{ repo_root }}"
+    just cilium test
     status=0
 
     # Work on a temporary copy to avoid modifying the repo

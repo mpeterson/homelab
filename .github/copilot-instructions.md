@@ -70,6 +70,18 @@ just ansible nas
 just ansible dns
 ```
 
+### Cilium offline preparation
+
+`just cilium hold <local-chart.tgz> <new-private-output>` and
+`just cilium preflight <local-chart.tgz> <new-private-output>` render and verify
+offline only; they never download charts, install tools, or mutate the cluster.
+Outputs must be outside Git checkouts under an owner-only `0700` scratch parent.
+Never publish raw chart renders: they may contain generated certificate material.
+Run `just cilium test` for guardrail regression tests; `just validate kustomize`
+runs the same tests. Preparation, promotion and
+recovery gates are in `kubernetes/infra/cilium/README.md`; they require separate
+operational approval. Active GitOps values and versions remain unchanged.
+
 ### Talos node operations
 
 When applying config to Talos nodes with `just talos apply <node>`, **wait for the node to return to `Ready` status** before proceeding to the next node. Verify with:
