@@ -48,6 +48,13 @@ Keep PR descriptions up to date as the PR evolves. The description should only d
 **what the PR changes and why** — not the conversation, task context, or decisions that
 led to it. Update the description whenever commits are added or the scope shifts.
 
+CI Gate runs on `pull_request` with only `contents: read` permissions. Its label,
+title, and SOPS integrity checks require no secrets or write permissions; preserve
+the required check name `All CI gates passed`.
+Labeler retains `pull_request_target` for fork labeling with `pull-requests: write`.
+The repository Actions policy `Allow trusted PR labeling` permits that event only
+for `.github/workflows/labeler.yaml`.
+
 ### Code comments
 
 Keep comments minimal and factual. Explain *what* non-obvious code does, not the
@@ -137,6 +144,20 @@ When adding a new app, follow an existing app in the same tier as a template. Lo
 - `disableNameSuffixHash` is NOT used — hash suffixes enable automatic rolling updates on config changes
 - `spec.info` in app.yaml shows Chart and Image versions with `# renovate:` comments for automatic tracking
 - Routing uses Gateway API `HTTPRoute` (Cilium), not Ingress
+- Gateway API installs exactly seven version-matched upstream raw CRDs: standard
+  GatewayClass, Gateway, HTTPRoute, GRPCRoute, ReferenceGrant, BackendTLSPolicy,
+  and experimental TLSRoute to retain legacy served versions. Do not combine a
+  whole standard bundle with TLSRoute or add optional CRDs. Bootstrap installs
+  the same kustomization before Cilium; CRD versions must match Cilium's supported release.
+- Cilium's `helmCharts.apiVersions` includes `gateway.networking.k8s.io/v1/GatewayClass`
+  to make offline/CI rendering deterministic and match native Argo/bootstrap.
+  GatewayClass is already managed; Cilium 1.20 introduces the native Gateway
+  ValidatingAdmissionPolicy/Binding. Preserve their Fail/Deny behavior:
+  v1 Gateway creates/updates using class `cilium` require exactly one certificate
+  reference per TLS Terminate listener across all namespaces.
+- Cilium 1.20 enables host-namespace-only socketLB and LB algorithm annotations
+  with Gateway API. Unchanged values do not imply unchanged runtime semantics;
+  validate baseline/promotion flows and policy verdicts without broadening policies.
 - ExternalDNS annotations use the GA prefix `external-dns.kubernetes.io/` (v0.22+ default)
 - Routes for services outside Kubernetes live with the Cilium gateway configuration.
   Keep backend Services and endpoint addresses SOPS-encrypted and render them

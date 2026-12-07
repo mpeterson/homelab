@@ -7,6 +7,31 @@
 
   tags: bind9_setup
 
+  vars:
+    bind9_il_forwarding_path: /etc/named/il-forward.conf
+
+  pre_tasks:
+    - name: Stage the .il forwarding configuration
+      tags: bind9_il_forwarding
+      block:
+        - name: Ensure the .il forwarding config directory exists
+          ansible.builtin.file:
+            path: "{{ bind9_il_forwarding_path | dirname }}"
+            state: directory
+
+        - name: Install the .il forwarding zone
+          ansible.builtin.copy:
+            src: il-forward.conf
+            dest: "{{ bind9_il_forwarding_path }}"
+            owner: root
+            group: root
+            mode: '0644'
+          register: bind9_il_forwarding
+
+    - name: Add the .il forwarding zone to the BIND includes
+      ansible.builtin.set_fact:
+        extra_includes: "{{ ((extra_includes | default([])) + [bind9_il_forwarding_path]) | unique }}"
+
   roles:
     - bind9
 
@@ -47,6 +72,25 @@
 
     - name: Flush handlers
       ansible.builtin.meta: flush_handlers
+
+    - name: Add the forwarding include on an already provisioned resolver
+      ansible.builtin.lineinfile:
+        path: /etc/named.conf
+        line: 'include "{{ bind9_il_forwarding_path }}";'
+        insertafter: '^include "/etc/named\.root\.key";$'
+        backup: true
+        validate: named-checkconf %s
+      register: bind9_il_forwarding_include
+      when: "'bind9_il_forwarding' in ansible_run_tags"
+      tags: bind9_il_forwarding
+
+    - name: Reconfigure BIND when the .il forwarding zone changes
+      ansible.builtin.command: rndc reconfig
+      changed_when: true
+      when:
+        - bind9_il_forwarding is changed or bind9_il_forwarding_include is changed
+        - not ansible_check_mode
+      tags: bind9_il_forwarding
 
     - name: "ATTENTION: Dynamic zones have not been updated"
       ansible.builtin.debug:
