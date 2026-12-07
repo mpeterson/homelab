@@ -16,7 +16,9 @@ helmCharts:
   - name: cilium
     repo: https://helm.cilium.io
     # renovate: datasource=helm registryUrl=https://helm.cilium.io depName=cilium
-    version: 1.19.11
+    version: 1.20.5
     releaseName: cilium
     namespace: kube-system
     valuesFile: values.yaml
+    apiVersions:
+      - gateway.networking.k8s.io/v1/GatewayClass

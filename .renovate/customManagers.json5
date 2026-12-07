@@ -53,8 +53,7 @@
         "/kubernetes/infra/gateway-api/kustomization\\.yaml$/",
       ],
       matchStrings: [
-        "# renovate: datasource=github-releases depName=(?<depName>[^\\s]+)\\n\\s+- https://[^/]+/[^/]+/[^/]+/releases/download/(?<currentValue>v[^/]+)/",
-        "# renovate: datasource=github-releases depName=(?<depName>[^\\s]+)\\n\\s+- https://[^/]+/(?:[^/]+/){2}(?<currentValue>v[^/]+)/",
+        "# renovate: datasource=github-releases depName=(?<depName>[^\\s]+)\\n\\s+- https://raw\\.githubusercontent\\.com/kubernetes-sigs/gateway-api/(?<currentValue>v[^/]+)/config/crd/(?:standard|experimental)/gateway\\.networking\\.k8s\\.io_[a-z]+\\.yaml",
       ],
       datasourceTemplate: "github-releases",
     },
