@@ -148,16 +148,24 @@ When adding a new app, follow an existing app in the same tier as a template. Lo
   GatewayClass, Gateway, HTTPRoute, GRPCRoute, ReferenceGrant, BackendTLSPolicy,
   and experimental TLSRoute to retain legacy served versions. Do not combine a
   whole standard bundle with TLSRoute or add optional CRDs. Bootstrap installs
-  the same kustomization before Cilium; CRD versions must match Cilium's supported release.
+  the same kustomization before Cilium. Upgrade schemas before workloads; do not
+  downgrade or delete CRDs during workload recovery.
 - Cilium's `helmCharts.apiVersions` includes `gateway.networking.k8s.io/v1/GatewayClass`
   to make offline/CI rendering deterministic and match native Argo/bootstrap.
-  GatewayClass is already managed; Cilium 1.20 introduces the native Gateway
-  ValidatingAdmissionPolicy/Binding. Preserve their Fail/Deny behavior:
+  GatewayClass is already managed. `gateway-policy.yaml` preserves the native
+  Cilium 1.20 Gateway ValidatingAdmissionPolicy/Binding during 1.19 recovery;
+  bootstrap applies the same file. Remove this file, its resource entry and its
+  bootstrap apply when returning to a chart that renders both policy objects.
+  Preserve their Fail/Deny behavior:
   v1 Gateway creates/updates using class `cilium` require exactly one certificate
   reference per TLS Terminate listener across all namespaces.
 - Cilium 1.20 enables host-namespace-only socketLB and LB algorithm annotations
   with Gateway API. Unchanged values do not imply unchanged runtime semantics;
   validate baseline/promotion flows and policy verdicts without broadening policies.
+  The 1.20.5 canary failed real Redis DNS Service replies under egress isolation;
+  the same probes passed after recovery to 1.19.11. Require workload DNS response
+  and positive/negative policy gates before retrying, not only readiness or
+  generic connectivity tests.
 - ExternalDNS annotations use the GA prefix `external-dns.kubernetes.io/` (v0.22+ default)
 - Routes for services outside Kubernetes live with the Cilium gateway configuration.
   Keep backend Services and endpoint addresses SOPS-encrypted and render them

@@ -4,7 +4,7 @@ set shell := ['bash', '-euo', 'pipefail', '-c']
 bootstrap_dir := source_directory()
 
 # renovate: datasource=helm registryUrl=https://helm.cilium.io depName=cilium
-_cilium_chart_version := "1.20.5"
+_cilium_chart_version := "1.19.11"
 
 [private]
 _require *tools:
@@ -32,6 +32,7 @@ cilium: (_require "helm" "kubectl")
       --api-versions gateway.networking.k8s.io/v1/GatewayClass \
       -f {{ bootstrap_dir }}/../infra/cilium/values.yaml \
       | kubectl apply --server-side -f -
+    kubectl apply --server-side -f {{ bootstrap_dir }}/../infra/cilium/gateway-policy.yaml
     @echo "Waiting for Cilium agents to be ready..."
     kubectl wait --for=condition=ready pod \
       -l app.kubernetes.io/name=cilium-agent \
