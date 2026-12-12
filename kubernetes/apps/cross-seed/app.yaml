@@ -17,7 +17,7 @@ spec:
   info:
     - name: Chart
       # renovate: datasource=helm registryUrl=https://bjw-s-labs.github.io/helm-charts depName=app-template
-      value: app-template@4.6.2
+      value: app-template@5.4.0
     - name: Image
       # renovate: datasource=docker depName=ghcr.io/cross-seed/cross-seed
       value: ghcr.io/cross-seed/cross-seed:6.13.10@sha256:9485158e070d710118140c5b043b2e9f1217b6e97d5b6455febcef912d54a967
