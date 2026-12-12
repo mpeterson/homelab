@@ -20,7 +20,7 @@ spec:
       value: app-template@4.6.2
     - name: Image
       # renovate: datasource=docker depName=ghcr.io/tigerblue77/dell_idrac_fan_controller
-      value: ghcr.io/tigerblue77/dell_idrac_fan_controller:latest@sha256:5385f709f0cbd09a74a6266b829900081c88703ea7bf8c847754e7e84cb966dd
+      value: ghcr.io/tigerblue77/dell_idrac_fan_controller:latest@sha256:07c874be1ad8611a802aeaada61fc1c21d7ccb4a80509f525eeafb2606f86ef4
 
   syncPolicy:
     syncOptions:
