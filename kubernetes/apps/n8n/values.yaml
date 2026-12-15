@@ -18,7 +18,7 @@ controllers:
       app:
         image:
           repository: ghcr.io/n8n-io/n8n
-          tag: 2.50.10@sha256:6f78cfb902e19b85b2b6db8fdfaaf4790cc92a4726e5e490e769fab09dc5f805
+          tag: 2.50.12@sha256:c3bbd8f0b599f729a494b6110e82f37ea7c3e3853ead29987942e9d5f5ef8efc
         env:
           DB_SQLITE_VACUUM_ON_STARTUP: true
           EXECUTIONS_DATA_PRUNE: true
