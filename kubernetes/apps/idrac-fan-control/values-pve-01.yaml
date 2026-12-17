@@ -15,7 +15,7 @@ controllers:
       app:
         image:
           repository: ghcr.io/tigerblue77/dell_idrac_fan_controller
-          tag: latest@sha256:411934253842aa637c8d065899babadd35a1d0dddc11383c157d66c716cc76f7
+          tag: latest@sha256:69cb8ff4823e72992e060e1c392539c7b1a526e895f8d0cc083746471a1b6181
         env:
           IDRAC_HOST: 10.2.0.21
           FAN_SPEED: 30
