@@ -77,6 +77,13 @@ just ansible nas
 just ansible dns
 ```
 
+Proxmox VMs and new templates default to `Haswell-noTSX-IBRS` for migration
+between the Haswell and Broadwell hosts. Keep explicit per-VM `cpu: host`
+overrides for SAS-controller, GPU and USB-passthrough workloads. CPU changes
+require a full shutdown/start; the role automatically reboots updated VMs with
+pending changes. Use direct `qm set` commands, not the full playbook, when only
+staging CPU changes without restarts.
+
 ### Talos node operations
 
 When applying config to Talos nodes with `just talos apply <node>`, **wait for the node to return to `Ready` status** before proceeding to the next node. Verify with:
