@@ -47,7 +47,7 @@ pve_vm_defaults:
   agent: true
   bios: ovmf
   cores: 1
-  cpu: host
+  cpu: Haswell-noTSX-IBRS
   memory: 512
   onboot: false
   machine: q35
