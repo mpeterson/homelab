@@ -1,0 +1,10 @@
+[Unit]
+Description=Check the Proxmox nginx certificate every five minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=5min
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

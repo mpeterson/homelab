@@ -1,0 +1,10 @@
+[Unit]
+Description=Check the certificate served by Proxmox nginx
+After=pve-cluster.service nginx.service
+
+[Service]
+Type=oneshot
+StateDirectory=pve-nginx-cert
+StateDirectoryMode=0700
+ExecStart=/usr/local/sbin/pve-nginx-cert {{ ansible_facts.fqdn }}
+TimeoutStartSec=90
