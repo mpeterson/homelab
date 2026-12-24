@@ -78,8 +78,8 @@ just ansible dns
 ```
 
 For existing PVE nginx nodes, use `just ansible playbook proxmox_pve/setup.yaml --tags pve_nginx_cert --limit <host>`
-to deploy only the certificate checker. PVE owns renewal. Preserve the persistent
-two-reload limit per unresolved replacement; see README for manual re-arming.
+to deploy only the daily certificate checker. PVE owns renewal. The checker
+requests at most one graceful nginx reload per run, only on a mismatch.
 
 Proxmox VMs and new templates default to `Haswell-noTSX-IBRS` for migration
 between the Haswell and Broadwell hosts. Keep explicit per-VM `cpu: host`

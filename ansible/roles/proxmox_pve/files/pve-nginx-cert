@@ -4,7 +4,6 @@ export LC_ALL=C
 
 host=$1
 cert=/etc/pve/local/pveproxy-ssl.pem
-state=${STATE_DIRECTORY:?}/attempts
 
 fail() {
     echo "$1" >&2
@@ -22,30 +21,9 @@ served() {
     fingerprint <<< "$response"
 }
 
-write_state() {
-    printf '%s %s\n' "$disk" "$1" > "$state.new"
-    mv -T "$state.new" "$state"
-}
-
 disk=$(fingerprint < "$cert")
 live=$(served)
-attempts=0
-record=
-if [[ -e $state ]]; then
-    record=$(cat "$state")
-    [[ $record =~ ^([a-f0-9]{64})\ ([012])$ ]] || fail "Invalid nginx certificate attempt record"
-    if [[ ${BASH_REMATCH[1]} == "$disk" ]]; then
-        attempts=${BASH_REMATCH[2]}
-    fi
-fi
-
-if [[ $live == "$disk" ]]; then
-    if [[ -e $state && $record != "$disk 0" ]]; then
-        write_state 0
-    fi
-    exit 0
-fi
-(( attempts < 2 )) || fail "Certificate $disk still differs after two nginx reload attempts; manual re-arm required"
+[[ $live != "$disk" ]] || exit 0
 
 start=$(openssl x509 -in "$cert" -noout -startdate)
 not_before=$(date -u -d "${start#notBefore=}" +%s)
@@ -55,15 +33,10 @@ nginx -t
 current=$(fingerprint < "$cert")
 [[ $current == "$disk" ]] || fail "Certificate changed during validation"
 
-# Charge the attempt before signalling nginx, even if the reload fails or times out.
-write_state "$((attempts + 1))"
 systemctl reload nginx.service
 for delay in 1 2 3; do
     sleep "$delay"
     live=$(served)
-    if [[ $live == "$disk" ]]; then
-        write_state 0
-        exit 0
-    fi
+    [[ $live != "$disk" ]] || exit 0
 done
 fail "nginx is still not serving certificate $disk"

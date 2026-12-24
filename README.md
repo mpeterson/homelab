@@ -90,9 +90,10 @@ On existing resolvers, apply just the forwarding rule with
 
 PVE renews the certificate. On nodes with `proxmox_webui_https_port.enable`,
 `pve-nginx-cert.timer` compares the leaf certificate on local port 443 with
-`/etc/pve/local/pveproxy-ssl.pem` every five minutes. A mismatch triggers a
-date check, `nginx -t` and a graceful reload, not a restart. The check does
-not detect revocation or chain-only changes.
+`/etc/pve/local/pveproxy-ssl.pem` daily at local midnight. A missed run
+catches up when the timer starts. A mismatch triggers a date check,
+`nginx -t` and one graceful reload, not a restart. The check does not
+detect revocation or chain-only changes.
 
 For an existing nginx node, set `host` to its inventory name. Preview the
 four certificate tasks, then deploy one node at a time:
@@ -114,24 +115,10 @@ openssl s_client -connect 127.0.0.1:443 -servername "$(hostname -f)" </dev/null 
 openssl x509 -in /etc/pve/local/pveproxy-ssl.pem -noout -fingerprint -sha256
 ```
 
-After two reload requests for the same unresolved replacement, checks
-continue but reloads stop, even across reboots. A match clears the counter;
-a new on-disk leaf gets its own attempts. If the fingerprints match but the
-certificate is revoked, investigate PVE issuance rather than reloading.
-
-For persistent mismatches, inspect the journal, `nginx -t`, the listener,
-SNI and certificate paths. After correcting the cause, manually re-arm only
-if needed: stop the timer, wait for the service to finish, then move its
-attempt record aside and resume checks.
-
-```sh
-systemctl stop pve-nginx-cert.timer
-systemctl status pve-nginx-cert.service
-# Continue only once the service is inactive or failed.
-mv -i /var/lib/pve-nginx-cert/attempts /var/lib/pve-nginx-cert/attempts.previous
-systemctl start pve-nginx-cert.timer
-systemctl start pve-nginx-cert.service
-```
+If the mismatch persists, the service logs a failure and the timer tries
+again the next day. For an urgent replacement, run the service manually
+as shown above. If the fingerprints match but the certificate is revoked,
+investigate PVE issuance rather than reloading.
 
 To suspend checks across boots, use `systemctl disable --now pve-nginx-cert.timer`.
 The next nginx setup run enables it again.
