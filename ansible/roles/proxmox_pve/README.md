@@ -3,6 +3,13 @@
 Based on [ansible-proxmox](https://github.com/robert-sandor/ansible-proxmox/), originally by [Robert Sandor](https://github.com/robert-sandor).
 Modified by [Michel Peterson](https://github.com/mpeterson).
 
+## Host CPU power policy
+
+Proxmox setup sets energy performance bias to `0` (performance) on CPUs that
+expose the sysfs attribute. Systemd-tmpfiles applies the setting when the rule
+changes and at boot. This can increase power use. Use `--tags pve_cpu_bias`
+to install the rule without running VM updates or restarting guests.
+
 ## VM CPU model
 
 VMs and newly created templates default to `Haswell-noTSX-IBRS`, a common CPU

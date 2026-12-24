@@ -14,6 +14,15 @@
   ansible.builtin.import_tasks: install_microcode_packages.yaml
   when: pve_install_microcode_packages
 
+- name: Prefer CPU performance on hosts with energy performance bias support
+  ansible.builtin.copy:
+    dest: /etc/tmpfiles.d/cpu-energy-perf-bias.conf
+    content: |
+      w /sys/devices/system/cpu/cpu[0-9]*/power/energy_perf_bias - - - - 0
+    mode: "0644"
+  notify: Apply CPU energy performance bias
+  tags: pve_cpu_bias
+
 - name: Setup HA fence provider
   ansible.builtin.import_tasks: setup_fence_provider.yaml
   when: pve_ha_fence_provider
