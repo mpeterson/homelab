@@ -32,18 +32,18 @@ playbook to stage changes during a no-restart maintenance window.
 
 Run `just ansible playbook proxmox_pve/setup.yaml --tags pve_zfs_trim` to
 install only the TRIM schedule, without starting a TRIM or restarting guests.
-In host local time, `pve-01` runs on Tuesday and `pve-02` on Wednesday.
-`workloads` starts at 04:30 and `quicksilver` at 05:30. These start times
-avoid the scheduled 21:00 VM backups, 03:00 host backups and Sunday scrubs.
+Debian's first-Sunday TRIM covers that week. In other weeks, the role's
+`/etc/cron.d/pve-zfs-trim` runs at 04:30 host local time on Tuesday for
+`pve-01` and Wednesday for `pve-02`, away from scheduled backups and scrubs.
 
 ZFS copy-on-write can leave freed blocks mapped on the SSD until the next
 pool TRIM. Weekly runs shorten that interval without enabling `autotrim`.
-The role installs `/etc/cron.d/pve-zfs-trim` before setting
-`org.debian:periodic-trim=disable` on those two root datasets. Debian's
-monthly job still handles other eligible pools. Scrubs and guest discard
+The role leaves `/etc/cron.d/zfsutils-linux` untouched.
+The packaged `/usr/lib/zfs-linux/trim` helper discovers online pools at each
+run and honors `org.debian:periodic-trim`. By default it selects NVMe-only
+pools. No pool list or property changes are needed. Scrubs and guest discard
 settings are unchanged.
 
-Check progress with `zpool status -t workloads quicksilver`. To restore
-Debian's default schedule, remove the host from `pve_zfs_trim_weekdays`,
-run `zfs inherit org.debian:periodic-trim workloads quicksilver` on the
-host and remove `/etc/cron.d/pve-zfs-trim`.
+Check progress with `zpool status -t`. To return to monthly runs, remove
+the host from `pve_zfs_trim_weekdays` and remove `/etc/cron.d/pve-zfs-trim`
+on that host.

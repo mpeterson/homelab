@@ -85,9 +85,9 @@ pending changes. Use direct `qm set` commands, not the full playbook, when only
 staging CPU changes without restarts.
 
 Use `just ansible playbook proxmox_pve/setup.yaml --tags pve_zfs_trim` for
-weekly `workloads` and `quicksilver` TRIM on `pve-01` and `pve-02`. The role
-opts only these datasets out of Debian's monthly TRIM; preserve the packaged
-scrub schedule and stagger starts around backups.
+weekly TRIM on `pve-01` and `pve-02`. Use a separate cron file that calls
+the packaged helper without hardcoding pools. Leave Debian's cron file
+untouched and skip weeks covered by its first-Sunday TRIM.
 
 ### Talos node operations
 
