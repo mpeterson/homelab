@@ -27,3 +27,8 @@ CPU model changes require a full VM shutdown/start. A direct `qm set <vmid>
 it; a guest OS reboot alone does not apply it. The role's existing VM update
 tasks automatically reboot VMs with pending changes, so do not run the full
 playbook to stage changes during a no-restart maintenance window.
+
+## ZVOL latency
+
+The [cross-pool I/O experiment](docs/zvol-latency.md) includes a temporary,
+single-host diagnostic playbook. Normal setup does not change ZFS dispatch.
