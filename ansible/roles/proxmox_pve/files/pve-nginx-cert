@@ -1,0 +1,42 @@
+#!/bin/bash
+set -euo pipefail
+export LC_ALL=C
+
+host=$1
+cert=/etc/pve/local/pveproxy-ssl.pem
+
+fail() {
+    echo "$1" >&2
+    exit 1
+}
+
+fingerprint() {
+    openssl x509 -outform DER | sha256sum | cut -d' ' -f1
+}
+
+served() {
+    local response
+    response=$(timeout 10 openssl s_client -connect 127.0.0.1:443 \
+        -servername "$host" </dev/null 2>/dev/null) || fail "Cannot probe nginx on local port 443"
+    fingerprint <<< "$response"
+}
+
+disk=$(fingerprint < "$cert")
+live=$(served)
+[[ $live != "$disk" ]] || exit 0
+
+start=$(openssl x509 -in "$cert" -noout -startdate)
+not_before=$(date -u -d "${start#notBefore=}" +%s)
+(( not_before <= $(date +%s) )) || fail "Replacement certificate is not yet valid"
+openssl x509 -in "$cert" -noout -checkend 0
+nginx -t
+current=$(fingerprint < "$cert")
+[[ $current == "$disk" ]] || fail "Certificate changed during validation"
+
+systemctl reload nginx.service
+for delay in 1 2 3; do
+    sleep "$delay"
+    live=$(served)
+    [[ $live != "$disk" ]] || exit 0
+done
+fail "nginx is still not serving certificate $disk"

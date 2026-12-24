@@ -86,6 +86,43 @@ Other domains use normal recursion, and local zones are unchanged.
 On existing resolvers, apply just the forwarding rule with
 `just ansible dns --tags bind9_il_forwarding`.
 
+### Proxmox nginx certificate renewal
+
+PVE renews the certificate. On nodes with `proxmox_webui_https_port.enable`,
+`pve-nginx-cert.timer` compares the leaf certificate on local port 443 with
+`/etc/pve/local/pveproxy-ssl.pem` daily at local midnight. A missed run
+catches up when the timer starts. A mismatch triggers a date check,
+`nginx -t` and one graceful reload, not a restart. The check does not
+detect revocation or chain-only changes.
+
+For an existing nginx node, set `host` to its inventory name. Preview the
+four certificate tasks, then deploy one node at a time:
+
+```sh
+just ansible playbook proxmox_pve/setup.yaml --tags pve_nginx_cert --limit "$host" --list-tasks
+just ansible playbook proxmox_pve/setup.yaml --tags pve_nginx_cert --limit "$host"
+```
+
+On that node as root, check the timer and compare the SHA-256 fingerprints
+before moving on. Starting the service can trigger a reload.
+
+```sh
+systemctl list-timers pve-nginx-cert.timer
+systemctl start pve-nginx-cert.service
+journalctl -u pve-nginx-cert.service -n 30
+openssl s_client -connect 127.0.0.1:443 -servername "$(hostname -f)" </dev/null |
+  openssl x509 -noout -fingerprint -sha256
+openssl x509 -in /etc/pve/local/pveproxy-ssl.pem -noout -fingerprint -sha256
+```
+
+If the mismatch persists, the service logs a failure and the timer tries
+again the next day. For an urgent replacement, run the service manually
+as shown above. If the fingerprints match but the certificate is revoked,
+investigate PVE issuance rather than reloading.
+
+To suspend checks across boots, use `systemctl disable --now pve-nginx-cert.timer`.
+The next nginx setup run enables it again.
+
 ### ZFS emergency space
 
 Use `just zfs` with an SSH host or `user@host`, not an Ansible inventory.

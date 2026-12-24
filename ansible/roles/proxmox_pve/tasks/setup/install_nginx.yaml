@@ -32,3 +32,39 @@
     mode: 0644
     owner: root
     group: root
+
+- name: Configure nginx certificate checks
+  tags: pve_nginx_cert
+  block:
+    - name: Install nginx certificate checker
+      ansible.builtin.copy:
+        src: pve-nginx-cert
+        dest: /usr/local/sbin/pve-nginx-cert
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Install nginx certificate service
+      ansible.builtin.template:
+        src: pve-nginx-cert.service.j2
+        dest: /etc/systemd/system/pve-nginx-cert.service
+        owner: root
+        group: root
+        mode: "0644"
+      register: pve_nginx_cert_service
+
+    - name: Install nginx certificate timer
+      ansible.builtin.copy:
+        src: pve-nginx-cert.timer
+        dest: /etc/systemd/system/pve-nginx-cert.timer
+        owner: root
+        group: root
+        mode: "0644"
+      register: pve_nginx_cert_timer
+
+    - name: Enable nginx certificate checks
+      ansible.builtin.systemd_service:
+        name: pve-nginx-cert.timer
+        daemon_reload: "{{ pve_nginx_cert_service.changed or pve_nginx_cert_timer.changed }}"
+        enabled: true
+        state: started
