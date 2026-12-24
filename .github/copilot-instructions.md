@@ -93,8 +93,9 @@ Use `--tags pve_zfs_capacity` on the same playbook for capacity alarms on
 both PVEs. Discover all imported pools at runtime and track each separately.
 Reuse native PVE notification matchers for Pushover; never duplicate webhook
 credentials in monitoring scripts. Manage `<pool>/.reserved-space` only via
-`just ansible zfs-reserve <host> <pool> [GiB]` (default 64) and
-`just ansible zfs-unreserve <host> <pool>`. Never automatically restore
+`just zfs reserve <host> <pool> [GiB]` (default 64) and
+`just zfs unreserve <host> <pool>` over SSH, independent of Ansible.
+Target the active pool owner on HA NAS nodes. Never automatically restore
 released reservations during setup.
 
 ### Talos node operations
