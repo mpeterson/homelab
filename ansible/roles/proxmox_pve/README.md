@@ -47,3 +47,23 @@ settings are unchanged.
 Check progress with `zpool status -t`. To return to monthly runs, remove
 the host from `pve_zfs_trim_weekdays` and remove `/etc/cron.d/pve-zfs-trim`
 on that host.
+
+## ZFS capacity notifications
+
+Run `just ansible playbook proxmox_pve/setup.yaml --tags pve_zfs_capacity`
+to install the five-minute check on hosts in `pve_zfs_capacity_pools`.
+Both hosts monitor their local `quicksilver` pool, including the replica.
+The check uses root dataset usage and available space, not the virtual
+disk size or SSD allocation. It reports snapshot space across descendants.
+
+At 70% the existing PVE warning matcher sends to `pushover-normal`.
+At 80% (critical) and 90% (emergency), PVE errors go to `pushover-high`.
+An unreadable pool also triggers an error. These are PVE severities, not
+Pushover emergency retries. PVE also delivers to other matching targets.
+The check notifies on state changes, repeats active alerts every six hours
+and sends recovery at normal priority. State in `/run` resets on reboot.
+
+Check `zfs list -r -o name,used,avail,usedbysnapshots quicksilver` and
+`pvesr status` when alerted. A failed replication can retain old blocks.
+The alarm never deletes snapshots or stops writes. It relies on the host,
+cron and notification delivery remaining operational.

@@ -89,6 +89,10 @@ weekly TRIM on `pve-01` and `pve-02`. Use a separate cron file that calls
 the packaged helper without hardcoding pools. Leave Debian's cron file
 untouched and skip weeks covered by its first-Sunday TRIM.
 
+Use `--tags pve_zfs_capacity` on the same playbook for local `quicksilver`
+capacity alarms on both PVEs. Reuse native PVE notification matchers for
+Pushover; never duplicate webhook credentials in monitoring scripts.
+
 ### Talos node operations
 
 When applying config to Talos nodes with `just talos apply <node>`, **wait for the node to return to `Ready` status** before proceeding to the next node. Verify with:

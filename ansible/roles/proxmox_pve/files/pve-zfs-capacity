@@ -1,0 +1,44 @@
+#!/usr/bin/perl
+use strict;
+use warnings;
+use Fcntl qw(:flock);
+use PVE::Notify;
+
+my $node = PVE::INotify::nodename();
+die "Expected a ZFS pool name\n" unless @ARGV;
+
+for my $pool (@ARGV) {
+    die "Invalid pool name\n" unless $pool =~ /^[a-zA-Z][a-zA-Z0-9_.:-]*$/;
+    open my $state, '+>>', "/run/pve-zfs-capacity-$pool" or die "Open state: $!";
+    flock($state, LOCK_EX | LOCK_NB) or die "Lock state: $!";
+    seek($state, 0, 0) or die "Read state: $!";
+    my ($previous, $sent) = split ' ', (<$state> // '0 0');
+
+    open my $zfs, '-|', '/usr/sbin/zfs', 'list', '-Hpr', '-o',
+        'used,available,usedbysnapshots', $pool or die "Run zfs: $!";
+    my @rows = <$zfs>;
+    my ($level, $severity, $status, $detail);
+    if (!close($zfs) || !@rows || $rows[0] =~ /^0\s+0\s/ || grep { !/^\d+\s+\d+\s+\d+$/ } @rows) {
+        ($level, $severity, $status, $detail) =
+            (-1, 'error', 'Capacity check failed', 'Check pool availability and ZFS status.');
+    } else {
+        # Only the root accounts for all descendants; snapshot usage is per dataset.
+        my ($used, $free) = split ' ', $rows[0];
+        my $snapshots = 0;
+        $snapshots += (split ' ', $_)[2] for @rows;
+        my $pct = 100 * $used / ($used + $free);
+        $level = $pct >= 90 ? 90 : $pct >= 80 ? 80 : $pct >= 70 ? 70 : 0;
+        $severity = $level >= 80 ? 'error' : $level ? 'warning' : 'info';
+        $status = {0 => 'Recovered', 70 => 'Warning', 80 => 'Critical', 90 => 'Emergency'}->{$level};
+        $detail = sprintf '%.1f%% used, %.1f GiB available, %.1f GiB held by snapshots.',
+            $pct, $free / 2**30, $snapshots / 2**30;
+    }
+
+    next if $level == $previous && (!$level || time - $sent < 6 * 3600);
+    PVE::Notify::notify($severity, 'zfs-capacity',
+        {hostname => $node, pool => $pool, status => $status, detail => $detail},
+        {type => 'zfs-capacity', hostname => $node});
+    truncate($state, 0) or die "Truncate state: $!";
+    print $state "$level ", time, "\n" or die "Write state: $!";
+    close($state) or die "Close state: $!";
+}

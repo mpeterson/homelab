@@ -15,6 +15,11 @@
   when: inventory_hostname_short in pve_zfs_trim_weekdays
   tags: pve_zfs_trim
 
+- name: Monitor ZFS capacity
+  ansible.builtin.import_tasks: zfs_capacity.yaml
+  when: inventory_hostname_short in pve_zfs_capacity_pools
+  tags: pve_zfs_capacity
+
 - name: Install microcode packages
   ansible.builtin.import_tasks: install_microcode_packages.yaml
   when: pve_install_microcode_packages

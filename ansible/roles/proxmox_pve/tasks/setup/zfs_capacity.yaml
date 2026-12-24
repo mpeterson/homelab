@@ -1,0 +1,55 @@
+---
+- name: Validate monitored ZFS pool names
+  ansible.builtin.assert:
+    that:
+      - item is match('^[A-Za-z][A-Za-z0-9_.:-]*$')
+  loop: "{{ pve_zfs_capacity_pools[inventory_hostname_short] }}"
+
+- name: Install cluster-wide ZFS notification templates
+  throttle: 1
+  block:
+    - name: Ensure the PVE notification override directory exists
+      ansible.builtin.file:
+        path: /etc/pve/notification-templates/default
+        state: directory
+
+    # pmxcfs rejects the permission changes made by the copy module.
+    - name: Install ZFS capacity templates with the Proxmox atomic writer
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/perl
+          - -MPVE::Tools
+          - -e
+          - |
+            my ($path, $check) = @ARGV;
+            my $content = do { local $/; <STDIN> };
+            exit if -e $path && PVE::Tools::file_get_contents($path) eq $content;
+            PVE::Tools::file_set_contents($path, $content) unless $check;
+            print "changed";
+          - "/etc/pve/notification-templates/default/{{ item }}"
+          - "{{ ansible_check_mode | int }}"
+        stdin: "{{ lookup('ansible.builtin.file', item, rstrip=false) }}"
+        stdin_add_newline: false
+      register: pve_capacity_template
+      changed_when: pve_capacity_template.stdout == 'changed'
+      check_mode: false
+      loop:
+        - zfs-capacity-subject.txt.hbs
+        - zfs-capacity-body.txt.hbs
+        - zfs-capacity-body.html.hbs
+
+- name: Install local ZFS capacity check
+  ansible.builtin.copy:
+    src: pve-zfs-capacity
+    dest: /usr/local/sbin/pve-zfs-capacity
+    mode: "0755"
+    validate: /usr/bin/perl -c %s
+
+- name: Check ZFS capacity every five minutes
+  ansible.builtin.cron:
+    name: Monitor ZFS capacity
+    cron_file: pve-zfs-capacity
+    user: root
+    minute: "*/5"
+    job: >-
+      /usr/local/sbin/pve-zfs-capacity {{ pve_zfs_capacity_pools[inventory_hostname_short] | map('quote') | join(' ') }}
