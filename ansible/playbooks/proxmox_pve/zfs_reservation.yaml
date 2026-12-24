@@ -1,0 +1,41 @@
+---
+- name: Manage one Proxmox ZFS emergency reserve
+  hosts: proxmox:&pve
+  gather_facts: false
+  vars:
+    dataset: "{{ pool }}/.reserved-space"
+    reserve_bytes: "{{ (reserve_gib | int) * 1073741824 }}"
+  tasks:
+    - name: Require a single explicit host, pool and reservation action
+      ansible.builtin.assert:
+        that:
+          - ansible_play_hosts_all == [target_host]
+          - pool is match('^[A-Za-z][A-Za-z0-9_.:-]*$')
+          - (reserve_action == 'reserve' and reserve_gib | string is match('^[1-9][0-9]*$')) or (reserve_action == 'release' and reserve_gib | string == '0')
+
+    - name: Check the pool and its immediate children
+      ansible.builtin.command: zfs list -Hp -d 1 -o name,reservation,refreservation,mountpoint,canmount {{ pool }}
+      register: datasets
+      changed_when: false
+      check_mode: false
+
+    - name: Locate the emergency dataset
+      ansible.builtin.set_fact:
+        reserve: "{{ (datasets.stdout_lines | select('match', '^' ~ (dataset | regex_escape) ~ '\\s') | first | default('')).split() }}"
+
+    - name: Refuse to modify unrelated datasets or release a missing reserve
+      ansible.builtin.assert:
+        that:
+          - reserve | length > 0 or reserve_action == 'reserve'
+          - not reserve or reserve[2:] == ['0', 'none', 'off']
+        fail_msg: "Expected {{ dataset }} with no refreservation, mountpoint=none and canmount=off."
+
+    - name: Create an unmountable emergency dataset
+      ansible.builtin.command: zfs create -o mountpoint=none -o canmount=off -o reservation={{ reserve_gib }}G {{ dataset }}
+      when: not reserve
+      changed_when: true
+
+    - name: Change only the emergency dataset reservation
+      ansible.builtin.command: zfs set reservation={{ 'none' if reserve_action == 'release' else reserve_gib ~ 'G' }} {{ dataset }}
+      when: reserve | length > 0 and reserve[1] | int != reserve_bytes | int
+      changed_when: true

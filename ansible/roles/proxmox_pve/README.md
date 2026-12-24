@@ -70,3 +70,32 @@ Check `zfs list -r -o name,used,avail,usedbysnapshots <pool>` and
 `pvesr status` when alerted. A failed replication can retain old blocks.
 The alarm never deletes snapshots or stops writes. It relies on the host,
 cron and notification delivery remaining operational.
+
+## ZFS emergency space
+
+Each local pool on `pve-01` and `pve-02` (`rpool`, `workloads`, and
+`quicksilver`) has its own emergency reserve. A pool with the same name on
+the other host has a separate reserve. New pools are monitored automatically
+but require explicit reservation. Use the exact Ansible inventory hostname.
+
+```sh
+# Create or restore the default 64 GiB on one pool
+just ansible zfs-reserve pve-01 quicksilver
+# Set a different total in whole GiB (not an increment)
+just ansible zfs-reserve pve-01 quicksilver 32
+# Release the reserve in an emergency without deleting the dataset
+just ansible zfs-unreserve pve-01 quicksilver
+```
+
+The dedicated `<pool>/.reserved-space` filesystem has `mountpoint=none`
+and `canmount=off`. Its `reservation` reduces available space and counts
+toward alert thresholds, without writing filler data or changing VM
+`refreservation` settings. It provides recovery space, not a guarantee
+against failed writes. Neither routine setup nor the alarm reclaims released
+space.
+
+When alerted, check the reported reserve on the affected host with
+`zfs get reservation <pool>/.reserved-space`. If space is exhausted, release
+the reserve, verify `zfs list <pool>` and address the source of growth.
+Restore the reserve only after sufficient space is free, specifying the
+original size if nondefault. A released reservation shows as `none`.

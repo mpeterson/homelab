@@ -44,6 +44,24 @@ playbook name *args: (_require "ansible-playbook") _inventory
 nas *args: (_require "ansible-playbook") _inventory
     cd "{{ ansible_dir }}" && ansible-playbook -i "{{ inventory }}" playbooks/setup_nas.yaml {{ args }}
 
+[doc('Create or restore a ZFS emergency reserve on one PVE host (size in GiB)')]
+zfs-reserve host pool gib="64": (_zfs-reservation host pool "reserve" gib)
+
+[doc('Release one ZFS emergency reserve without deleting its dataset')]
+zfs-unreserve host pool: (_zfs-reservation host pool "release" "0")
+
+[private]
+_zfs-reservation $host $pool $action $gib: (_require "ansible-playbook") _inventory
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [[ ! "$host" =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ || ! "$pool" =~ ^[a-zA-Z][a-zA-Z0-9_.:-]*$ || ! "$gib" =~ ^[0-9]+$ ]]; then
+      echo "Expected one inventory host, a pool name and a whole number of GiB" >&2
+      exit 1
+    fi
+    cd "{{ ansible_dir }}"
+    ansible-playbook -i "{{ inventory }}" playbooks/proxmox_pve/zfs_reservation.yaml \
+      --limit "$host" -e "target_host=$host pool=$pool reserve_action=$action reserve_gib=$gib"
+
 [doc('Configure the Bind9 DNS servers')]
 dns *args: (_require "ansible-playbook") _inventory
     cd "{{ ansible_dir }}" && ansible-playbook -i "{{ inventory }}" playbooks/bind9/setup.yaml {{ args }}
