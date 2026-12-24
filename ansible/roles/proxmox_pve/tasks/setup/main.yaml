@@ -10,6 +10,11 @@
 - name: Install basic packages
   ansible.builtin.import_tasks: install_basic_packages.yaml
 
+- name: Schedule weekly ZFS TRIM
+  ansible.builtin.import_tasks: zfs_trim.yaml
+  when: inventory_hostname_short in pve_zfs_trim_weekdays
+  tags: pve_zfs_trim
+
 - name: Install microcode packages
   ansible.builtin.import_tasks: install_microcode_packages.yaml
   when: pve_install_microcode_packages

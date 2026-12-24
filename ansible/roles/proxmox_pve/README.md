@@ -27,3 +27,23 @@ CPU model changes require a full VM shutdown/start. A direct `qm set <vmid>
 it; a guest OS reboot alone does not apply it. The role's existing VM update
 tasks automatically reboot VMs with pending changes, so do not run the full
 playbook to stage changes during a no-restart maintenance window.
+
+## Weekly ZFS TRIM
+
+Run `just ansible playbook proxmox_pve/setup.yaml --tags pve_zfs_trim` to
+install only the TRIM schedule, without starting a TRIM or restarting guests.
+Debian's first-Sunday TRIM covers that week. In other weeks, the role's
+`/etc/cron.d/pve-zfs-trim` runs at 04:30 host local time on Tuesday for
+`pve-01` and Wednesday for `pve-02`, away from scheduled backups and scrubs.
+
+ZFS copy-on-write can leave freed blocks mapped on the SSD until the next
+pool TRIM. Weekly runs shorten that interval without enabling `autotrim`.
+The role leaves `/etc/cron.d/zfsutils-linux` untouched.
+The packaged `/usr/lib/zfs-linux/trim` helper discovers online pools at each
+run and honors `org.debian:periodic-trim`. By default it selects NVMe-only
+pools. No pool list or property changes are needed. Scrubs and guest discard
+settings are unchanged.
+
+Check progress with `zpool status -t`. To return to monthly runs, remove
+the host from `pve_zfs_trim_weekdays` and remove `/etc/cron.d/pve-zfs-trim`
+on that host.

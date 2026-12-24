@@ -1,0 +1,11 @@
+---
+- name: Run the packaged ZFS TRIM helper in weeks without Debian's first-Sunday job
+  ansible.builtin.cron:
+    name: Weekly ZFS TRIM outside the monthly maintenance week
+    cron_file: pve-zfs-trim
+    user: root
+    weekday: "{{ pve_zfs_trim_weekdays[inventory_hostname_short] }}"
+    hour: "4"
+    minute: "30"
+    job: >-
+      if [ "$(date -d 'last Sunday' +\%d)" -gt 7 ]; then /usr/lib/zfs-linux/trim; fi
