@@ -17,7 +17,7 @@
 
 - name: Monitor ZFS capacity
   ansible.builtin.import_tasks: zfs_capacity.yaml
-  when: inventory_hostname_short in pve_zfs_capacity_pools
+  when: inventory_hostname_short in pve_zfs_capacity_hosts
   tags: pve_zfs_capacity
 
 - name: Install microcode packages

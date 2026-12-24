@@ -51,8 +51,10 @@ on that host.
 ## ZFS capacity notifications
 
 Run `just ansible playbook proxmox_pve/setup.yaml --tags pve_zfs_capacity`
-to install the five-minute check on hosts in `pve_zfs_capacity_pools`.
-Both hosts monitor their local `quicksilver` pool, including the replica.
+to install the five-minute check on hosts in `pve_zfs_capacity_hosts`.
+Each run discovers all locally imported pools with `zpool list`. Newly
+imported pools are included without redeployment. Failed or empty discovery
+triggers an error; a single exported pool is no longer monitored.
 The check uses root dataset usage and available space, not the virtual
 disk size or SSD allocation. It reports snapshot space across descendants.
 
@@ -61,9 +63,10 @@ At 80% (critical) and 90% (emergency), PVE errors go to `pushover-high`.
 An unreadable pool also triggers an error. These are PVE severities, not
 Pushover emergency retries. PVE also delivers to other matching targets.
 The check notifies on state changes, repeats active alerts every six hours
-and sends recovery at normal priority. State in `/run` resets on reboot.
+and sends recovery at normal priority. Each host tracks state independently
+per pool in `/run`, which resets on reboot.
 
-Check `zfs list -r -o name,used,avail,usedbysnapshots quicksilver` and
+Check `zfs list -r -o name,used,avail,usedbysnapshots <pool>` and
 `pvesr status` when alerted. A failed replication can retain old blocks.
 The alarm never deletes snapshots or stops writes. It relies on the host,
 cron and notification delivery remaining operational.

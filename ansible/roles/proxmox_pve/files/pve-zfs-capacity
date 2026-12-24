@@ -5,16 +5,34 @@ use Fcntl qw(:flock);
 use PVE::Notify;
 
 my $node = PVE::INotify::nodename();
-die "Expected a ZFS pool name\n" unless @ARGV;
 
-for my $pool (@ARGV) {
-    die "Invalid pool name\n" unless $pool =~ /^[a-zA-Z][a-zA-Z0-9_.:-]*$/;
+sub report {
+    my ($pool, $level, $severity, $status, $detail) = @_;
     open my $state, '+>>', "/run/pve-zfs-capacity-$pool" or die "Open state: $!";
     flock($state, LOCK_EX | LOCK_NB) or die "Lock state: $!";
     seek($state, 0, 0) or die "Read state: $!";
     my ($previous, $sent) = split ' ', (<$state> // '0 0');
 
-    open my $zfs, '-|', '/usr/sbin/zfs', 'list', '-Hpr', '-o',
+    return if $level == $previous && (!$level || time - $sent < 6 * 3600);
+    PVE::Notify::notify($severity, 'zfs-capacity',
+        {hostname => $node, pool => $pool, status => $status, detail => $detail},
+        {type => 'zfs-capacity', hostname => $node});
+    truncate($state, 0) or die "Truncate state: $!";
+    print $state "$level ", time, "\n" or die "Write state: $!";
+    close($state) or die "Close state: $!";
+}
+
+open my $list, '-|', '/usr/sbin/zpool', 'list', '-H', '-o', 'name' or die "Run zpool: $!";
+my @pools = <$list>;
+chomp @pools;
+if (!close($list) || !@pools || grep { !/^[a-zA-Z][a-zA-Z0-9_.:-]*$/ } @pools) {
+    report('all pools', -1, 'error', 'Pool discovery failed', 'Check zpool list and local pool imports.');
+    exit 1;
+}
+report('all pools', 0, 'info', 'Recovered', 'Pool discovery succeeded.');
+
+for my $pool (@pools) {
+    open my $zfs, '-|', '/usr/sbin/zfs', 'list', '-Hpr', '-t', 'filesystem,volume', '-o',
         'used,available,usedbysnapshots', $pool or die "Run zfs: $!";
     my @rows = <$zfs>;
     my ($level, $severity, $status, $detail);
@@ -34,11 +52,5 @@ for my $pool (@ARGV) {
             $pct, $free / 2**30, $snapshots / 2**30;
     }
 
-    next if $level == $previous && (!$level || time - $sent < 6 * 3600);
-    PVE::Notify::notify($severity, 'zfs-capacity',
-        {hostname => $node, pool => $pool, status => $status, detail => $detail},
-        {type => 'zfs-capacity', hostname => $node});
-    truncate($state, 0) or die "Truncate state: $!";
-    print $state "$level ", time, "\n" or die "Write state: $!";
-    close($state) or die "Close state: $!";
+    report($pool, $level, $severity, $status, $detail);
 }

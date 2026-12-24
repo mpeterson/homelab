@@ -1,10 +1,4 @@
 ---
-- name: Validate monitored ZFS pool names
-  ansible.builtin.assert:
-    that:
-      - item is match('^[A-Za-z][A-Za-z0-9_.:-]*$')
-  loop: "{{ pve_zfs_capacity_pools[inventory_hostname_short] }}"
-
 - name: Install cluster-wide ZFS notification templates
   throttle: 1
   block:
@@ -51,5 +45,4 @@
     cron_file: pve-zfs-capacity
     user: root
     minute: "*/5"
-    job: >-
-      /usr/local/sbin/pve-zfs-capacity {{ pve_zfs_capacity_pools[inventory_hostname_short] | map('quote') | join(' ') }}
+    job: /usr/local/sbin/pve-zfs-capacity
