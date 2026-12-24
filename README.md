@@ -123,6 +123,31 @@ investigate PVE issuance rather than reloading.
 To suspend checks across boots, use `systemctl disable --now pve-nginx-cert.timer`.
 The next nginx setup run enables it again.
 
+### ZFS emergency space
+
+Use `just zfs` with an SSH host or `user@host`, not an Ansible inventory.
+The remote host needs Bash and ZFS, with root access or non-interactive
+`sudo` for `zfs`. On a clustered NAS, target only the active owner of the
+shared pool. The reserve follows the pool on failover. These commands never
+import a pool or move a cluster resource.
+
+```sh
+# Create or restore 64 GiB (default) on one local PVE pool
+just zfs reserve pve-01 quicksilver
+# Set a different total in whole GiB on the active NAS (example)
+just zfs reserve root@nas-01 tank 32
+# Release space without deleting the dataset
+just zfs unreserve root@nas-01 tank
+```
+
+The unmountable `<pool>/.reserved-space` filesystem uses `reservation`,
+not a VM disk's `refreservation`. It reduces available capacity without
+writing filler data. It provides recovery space, not a guarantee against
+failed writes. Check `zfs get reservation <pool>/.reserved-space` on the
+owner before releasing it. A released reserve shows as `none`. Verify
+`zfs list <pool>`, address the source of growth, then explicitly restore
+the original size when enough space is available.
+
 ### Home Assistant and Music Assistant external access
 
 The public HTTPRoutes in `kubernetes/infra/cilium/` expose Home Assistant at

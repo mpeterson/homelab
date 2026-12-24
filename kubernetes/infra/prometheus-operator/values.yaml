@@ -105,9 +105,9 @@ prometheusOperator:
     resources:
       requests:
         cpu: 5m
-        memory: 32M
+        memory: 64Mi
       limits:
-        memory: 32M
+        memory: 64Mi
 
 ###
 ### Prometheus instance values

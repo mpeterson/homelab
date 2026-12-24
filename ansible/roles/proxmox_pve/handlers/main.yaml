@@ -1,4 +1,8 @@
 ---
+- name: Apply CPU energy performance bias
+  ansible.builtin.command: systemd-tmpfiles --create /etc/tmpfiles.d/cpu-energy-perf-bias.conf
+  changed_when: true
+
 - name: Update GRUB
   ansible.builtin.command: update-grub
   changed_when: true

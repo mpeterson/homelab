@@ -4,6 +4,14 @@ pve_switch_to_community_updates_repo: true
 pve_disable_no_subscription_prompt: true
 pve_update_packages: true
 
+pve_zfs_trim_weekdays:
+  pve-01: "2"
+  pve-02: "3"
+
+pve_zfs_capacity_hosts:
+  - pve-01
+  - pve-02
+
 proxmox_webui_https_port:
   enable: true
   upstream_port: 8006
