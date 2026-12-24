@@ -47,3 +47,35 @@ settings are unchanged.
 Check progress with `zpool status -t`. To return to monthly runs, remove
 the host from `pve_zfs_trim_weekdays` and remove `/etc/cron.d/pve-zfs-trim`
 on that host.
+
+## ZFS capacity notifications
+
+Run `just ansible playbook proxmox_pve/setup.yaml --tags pve_zfs_capacity`
+to install the five-minute check on hosts in `pve_zfs_capacity_hosts`.
+Each run discovers all locally imported pools with `zpool list`. Newly
+imported pools are included without redeployment. Failed or empty discovery
+triggers an error; a single exported pool is no longer monitored.
+The check uses root dataset usage and available space, not the virtual
+disk size or SSD allocation. It reports snapshot space across descendants.
+
+At 70% the existing PVE warning matcher sends to `pushover-normal`.
+At 80% (critical) and 90% (emergency), PVE errors go to `pushover-high`.
+An unreadable pool also triggers an error. These are PVE severities, not
+Pushover emergency retries. PVE also delivers to other matching targets.
+The check notifies on state changes, repeats active alerts every six hours
+and sends recovery at normal priority. Each host tracks state independently
+per pool in `/run`, which resets on reboot.
+
+Check `zfs list -r -o name,used,avail,usedbysnapshots <pool>` and
+`pvesr status` when alerted. A failed replication can retain old blocks.
+The alarm never deletes snapshots or stops writes. It relies on the host,
+cron and notification delivery remaining operational.
+
+## ZFS emergency space
+
+Each local pool on `pve-01` and `pve-02` (`rpool`, `workloads`, and
+`quicksilver`) has its own emergency reserve. A pool with the same name on
+the other host has a separate reserve. New pools are monitored automatically
+but require explicit reservation. The reserve counts toward alert thresholds.
+Use the [shared ZFS recovery commands](../../../README.md#zfs-emergency-space)
+on the affected host. Neither setup nor the alarm restores released space.

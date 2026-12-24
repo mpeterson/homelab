@@ -8,6 +8,10 @@ pve_zfs_trim_weekdays:
   pve-01: "2"
   pve-02: "3"
 
+pve_zfs_capacity_hosts:
+  - pve-01
+  - pve-02
+
 proxmox_webui_https_port:
   enable: true
   upstream_port: 8006

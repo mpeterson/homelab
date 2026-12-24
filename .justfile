@@ -9,6 +9,8 @@ mod velero "kubernetes/infra/velero"
 mod talos "talos"
 [doc('Run Ansible playbooks with the private inventory')]
 mod ansible "ansible"
+[doc('Manage emergency reserves on ZFS hosts over SSH')]
+mod zfs ".just/zfs.just"
 [doc('Validate Kubernetes manifests (Kustomize, Helm, images)')]
 mod validate ".just/validate.just"
 [doc('Lint code (YAML, JSON, Actions, Markdown, Renovate)')]

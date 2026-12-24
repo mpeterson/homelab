@@ -7,6 +7,9 @@ Designed for active/passive HA clusters where PCS manages Samba lifecycle
 alongside ZFS and VIP resources. Samba remains a standalone resource with
 colocation and ordering constraints against the existing `group-nas` group.
 
+Use the [shared ZFS recovery commands](../../../README.md#zfs-emergency-space)
+on the node that currently owns the imported pool, not on both HA peers.
+
 ## Variables
 
 | Variable | Default | Description |
