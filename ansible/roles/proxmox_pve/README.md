@@ -28,7 +28,22 @@ it; a guest OS reboot alone does not apply it. The role's existing VM update
 tasks automatically reboot VMs with pending changes, so do not run the full
 playbook to stage changes during a no-restart maintenance window.
 
-## ZVOL latency
+## Weekly ZFS TRIM
 
-The [cross-pool I/O experiment](docs/zvol-latency.md) includes a temporary,
-single-host diagnostic playbook. Normal setup does not change ZFS dispatch.
+Run `just ansible playbook proxmox_pve/setup.yaml --tags pve_zfs_trim` to
+install only the TRIM schedule, without starting a TRIM or restarting guests.
+In host local time, `pve-01` runs on Tuesday and `pve-02` on Wednesday.
+`workloads` starts at 04:30 and `quicksilver` at 05:30. These start times
+avoid the scheduled 21:00 VM backups, 03:00 host backups and Sunday scrubs.
+
+ZFS copy-on-write can leave freed blocks mapped on the SSD until the next
+pool TRIM. Weekly runs shorten that interval without enabling `autotrim`.
+The role installs `/etc/cron.d/pve-zfs-trim` before setting
+`org.debian:periodic-trim=disable` on those two root datasets. Debian's
+monthly job still handles other eligible pools. Scrubs and guest discard
+settings are unchanged.
+
+Check progress with `zpool status -t workloads quicksilver`. To restore
+Debian's default schedule, remove the host from `pve_zfs_trim_weekdays`,
+run `zfs inherit org.debian:periodic-trim workloads quicksilver` on the
+host and remove `/etc/cron.d/pve-zfs-trim`.

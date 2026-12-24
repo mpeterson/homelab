@@ -1,0 +1,27 @@
+---
+- name: Check Debian periodic TRIM settings on both pool roots
+  ansible.builtin.command: zfs get -H -o value org.debian:periodic-trim {{ item }}
+  loop:
+    - workloads
+    - quicksilver
+  register: pve_periodic_trim
+  changed_when: false
+  check_mode: false
+
+- name: Schedule weekly NVMe pool TRIM outside backup and scrub windows
+  ansible.builtin.copy:
+    dest: /etc/cron.d/pve-zfs-trim
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      # Managed by Ansible
+      30 4 * * {{ pve_zfs_trim_weekdays[inventory_hostname_short] }} root /usr/sbin/zpool trim workloads
+      30 5 * * {{ pve_zfs_trim_weekdays[inventory_hostname_short] }} root /usr/sbin/zpool trim quicksilver
+
+- name: Exclude weekly pools from Debian's monthly TRIM
+  ansible.builtin.command: zfs set org.debian:periodic-trim=disable {{ item.item }}
+  when: item.stdout != 'disable'
+  loop: "{{ pve_periodic_trim.results }}"
+  loop_control:
+    label: "{{ item.item }}"

@@ -84,6 +84,11 @@ require a full shutdown/start; the role automatically reboots updated VMs with
 pending changes. Use direct `qm set` commands, not the full playbook, when only
 staging CPU changes without restarts.
 
+Use `just ansible playbook proxmox_pve/setup.yaml --tags pve_zfs_trim` for
+weekly `workloads` and `quicksilver` TRIM on `pve-01` and `pve-02`. The role
+opts only these datasets out of Debian's monthly TRIM; preserve the packaged
+scrub schedule and stagger starts around backups.
+
 ### Talos node operations
 
 When applying config to Talos nodes with `just talos apply <node>`, **wait for the node to return to `Ready` status** before proceeding to the next node. Verify with:
