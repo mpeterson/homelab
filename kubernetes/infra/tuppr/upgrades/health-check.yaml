@@ -17,7 +17,7 @@ spec:
       # No CP toleration — iSCSI CSI driver only runs on worker nodes
       containers:
         - name: probe
-          image: busybox:1.37.0@sha256:9db7b59979c38555a39def84a31fb98b5296952f9e3afd4f6f11f05b07adfab0
+          image: busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
           command:
             - sh
             - -c
