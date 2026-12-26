@@ -192,6 +192,10 @@ When adding a new app, follow an existing app in the same tier as a template. Lo
   and positive/negative policy gates before retrying, not only readiness or
   generic connectivity tests.
 - ExternalDNS annotations use the GA prefix `external-dns.kubernetes.io/` (v0.22+ default)
+- Prowlarr must trust forwarded headers from the pod CIDR and each Cilium Envoy
+  node's `/32` address, not the whole LAN subnet. Envoy can connect from node IPs
+  outside the pod CIDR. Keep this list aligned with Talos node addresses and verify
+  fresh Sonarr release links use HTTPS after changes.
 - Routes for services outside Kubernetes live with the Cilium gateway configuration.
   Keep backend Services and endpoint addresses SOPS-encrypted and render them
   with KSOPS; public HTTPRoutes contain no private addresses. New backends use
