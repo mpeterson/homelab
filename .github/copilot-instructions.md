@@ -234,6 +234,13 @@ Configured in `renovate.json5` + `.renovate/` modules. Check those files for cur
 - **Custom managers** (`.renovate/customManagers.json5`): Version tracking in non-standard locations (including `spec.info` image/chart versions in `app.yaml` files)
 - **Commit messages** (`.renovate/commitMessage.json5`): Conventional commit format by update type
 
+Set `manual-review` before automerge exceptions in `.renovate/autoMerge.json5`.
+Root rules run last; restore the label when overriding an eligible update.
+Keep `app-template` independent of app groups and review ExternalDNS chart and
+image changes together. Changes to `.mise.toml` run manifest validation too.
+Do not infer runtime safety from rendering alone: GPU Operator and Tuppr patches
+need review of permissions, CRDs, rollout changes, workload health and recovery.
+
 ### YAML style
 
 - 2-space indentation, UTF-8, LF line endings

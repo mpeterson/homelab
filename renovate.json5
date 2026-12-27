@@ -33,14 +33,10 @@
       labels: ["manual-review", "sops-reencrypt"],
     },
     {
-      description: "Default: label all PRs for manual review",
-      matchUpdateTypes: ["major", "minor", "patch", "digest", "pin", "pinDigest", "rollback", "bump"],
-      labels: ["manual-review"],
-    },
-    {
       description: "Never automerge app-template Helm chart updates",
       matchPackageNames: ["app-template"],
       automerge: false,
+      labels: ["manual-review"],
     },
     {
       description: "Never automerge Cilium — CNI upgrade is high-risk",

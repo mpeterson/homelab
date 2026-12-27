@@ -28,6 +28,7 @@ jobs:
         with:
           patterns: |-
             kubernetes/**/*
+            .mise.toml
 
   kustomize:
     if: ${{ needs.filter-changes.outputs.changed-files != '[]' }}
@@ -104,7 +105,7 @@ jobs:
   validate-success:
     name: All validations passed
     if: ${{ !cancelled() }}
-    needs: [kustomize, helm, velero, images]
+    needs: [filter-changes, kustomize, helm, velero, images]
     runs-on: ubuntu-latest
     steps:
       - name: Check validation results

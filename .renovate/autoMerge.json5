@@ -2,6 +2,11 @@
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
   packageRules: [
     {
+      description: "Default to manual review before applying automerge exceptions",
+      matchPackageNames: ["*"],
+      labels: ["manual-review"],
+    },
+    {
       description: "Tier 1: Automerge patch + minor for low-risk apps and infra",
       matchFileNames: [
         "kubernetes/apps/bazarr/**",
