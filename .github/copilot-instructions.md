@@ -169,6 +169,10 @@ When adding a new app, follow an existing app in the same tier as a template. Lo
 - `disableNameSuffixHash` is NOT used — hash suffixes enable automatic rolling updates on config changes
 - `spec.info` in app.yaml shows Chart and Image versions with `# renovate:` comments for automatic tracking
 - Routing uses Gateway API `HTTPRoute` (Cilium), not Ingress
+- qBittorrent and SABnzbd mount incomplete downloads from the sibling
+  `/nibbler/media/incomplete-downloads/` export, not through the library.
+  Preserve client paths and separate completed mounts under `/nibbler/media/library/`.
+  Completion across datasets is intentionally non-atomic.
 - SABnzbd verifies forwarded headers with `SABNZBD__VERIFY_XFF_HEADER: "1"`
   and trusts the cluster pod CIDR via `SABNZBD__XFF_TRUSTED_HOSTS: "10.244.0.0/16"`.
   SABnzbd includes IPv4-mapped IPv6 equivalents automatically. Preserve its

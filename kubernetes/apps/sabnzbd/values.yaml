@@ -104,8 +104,13 @@ persistence:
     globalMounts:
       - path: /data/downloads/usenet/complete
         subPath: downloads/usenet/complete
+  incomplete:
+    type: nfs
+    server: nas.lan.peterson.com.ar
+    path: /nibbler/media/incomplete-downloads/
+    globalMounts:
       - path: /data/incomplete-downloads/usenet
-        subPath: incomplete-downloads/usenet
+        subPath: usenet
   temp:
     type: emptyDir
     advancedMounts:

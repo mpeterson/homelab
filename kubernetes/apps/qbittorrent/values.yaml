@@ -101,8 +101,15 @@ persistence:
         app:
           - path: /data/downloads/torrents
             subPath: downloads/torrents
+  incomplete:
+    type: nfs
+    server: nas.lan.peterson.com.ar
+    path: /nibbler/media/incomplete-downloads/
+    advancedMounts:
+      qbittorrent:
+        app:
           - path: /data/incomplete-downloads/torrents
-            subPath: incomplete-downloads/torrents
+            subPath: torrents
   temp:
     type: emptyDir
     advancedMounts:
