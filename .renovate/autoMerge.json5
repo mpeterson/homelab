@@ -61,6 +61,20 @@
       labels: [],
     },
     {
+      description: "Automerge patch and minor updates to tools exercised by manifest validation",
+      matchManagers: ["mise"],
+      matchFileNames: [".mise.toml"],
+      matchDepNames: [
+        "aqua:casey/just",
+        "aqua:mikefarah/yq",
+        "aqua:prometheus/prometheus",
+      ],
+      matchUpdateTypes: ["patch", "minor"],
+      automerge: true,
+      automergeType: "pr",
+      labels: [],
+    },
+    {
       description: "Automerge linter and validation tool updates (low-risk dev dependencies)",
       matchDepNames: [
         "pipx:yamllint",

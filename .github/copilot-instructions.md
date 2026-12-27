@@ -245,7 +245,8 @@ Configured in `renovate.json5` + `.renovate/` modules. Check those files for cur
 Set `manual-review` before automerge exceptions in `.renovate/autoMerge.json5`.
 Root rules run last; restore the label when overriding an eligible update.
 Keep `app-template` independent of app groups and review ExternalDNS chart and
-image changes together. Changes to `.mise.toml` run manifest validation too.
+image changes together. Keep manifest validation required for `.mise.toml`
+changes: just, yq and promtool patch/minor updates rely on it for automerge.
 Do not infer runtime safety from rendering alone: GPU Operator and Tuppr patches
 need review of permissions, CRDs, rollout changes, workload health and recovery.
 
