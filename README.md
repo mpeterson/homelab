@@ -34,6 +34,14 @@ Kubernetes-based homelab running on bare-metal, managed entirely through GitOps.
 | Automation | [Ansible](https://www.ansible.com/) + [Just](https://just.systems/) + [GitHub Actions](https://github.com/features/actions) + [Renovate](https://www.mend.io/renovate/) |
 | GPU | NVIDIA (device plugin + RuntimeClass) |
 
+## Renovate reviews
+
+Start with [manual reviews](https://github.com/mpeterson/homelab/pulls?q=is%3Aopen+is%3Apr+draft%3Afalse+label%3Amanual-review+-label%3Ado-not-merge).
+Check [blocked upgrades](https://github.com/mpeterson/homelab/pulls?q=is%3Aopen+is%3Apr+label%3Ado-not-merge)
+and [failed checks on automatic updates](https://github.com/mpeterson/homelab/pulls?q=is%3Aopen+is%3Apr+author%3Aapp%2Frenovate+-label%3Amanual-review+status%3Afailure)
+separately. All major upgrades still open for review. The [Dependency Dashboard](https://github.com/mpeterson/homelab/issues/7)
+lists outstanding updates, including PRs with stale labels.
+
 ## Repository Structure
 
 ```text

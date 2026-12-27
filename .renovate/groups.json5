@@ -131,5 +131,16 @@
       ],
       groupName: "tuppr",
     },
+    {
+      description: "Review ExternalDNS chart and image together for both providers",
+      matchPackageNames: ["external-dns", "registry.k8s.io/external-dns/external-dns"],
+      groupName: "external-dns",
+      automerge: false,
+    },
+    {
+      description: "Keep the shared app-template chart out of per-app groups",
+      matchPackageNames: ["app-template"],
+      groupName: null,
+    },
   ],
 }
