@@ -171,9 +171,8 @@ When adding a new app, follow an existing app in the same tier as a template. Lo
 - Routing uses Gateway API `HTTPRoute` (Cilium), not Ingress
 - qBittorrent and SABnzbd mount incomplete downloads from the sibling
   `/nibbler/media/incomplete-downloads/` export, not through the library.
-  Preserve client paths and separate completed mounts. Follow the
-  [operator cutover](../kubernetes/apps/media-storage.md) before merging
-  the client mount change; never mask the old path.
+  Preserve client paths and separate completed mounts under `/nibbler/media/library/`.
+  Completion across datasets is intentionally non-atomic.
 - SABnzbd verifies forwarded headers with `SABNZBD__VERIFY_XFF_HEADER: "1"`
   and trusts the cluster pod CIDR via `SABNZBD__XFF_TRUSTED_HOSTS: "10.244.0.0/16"`.
   SABnzbd includes IPv4-mapped IPv6 equivalents automatically. Preserve its
