@@ -6,6 +6,7 @@ repo_root := source_directory() / ".."
 [doc('Run all validation checks')]
 [private]
 default:
+    @just validate versions
     @printf "\033[1;34m==> Validating Kustomize overlays...\033[0m \033[2m(just validate kustomize)\033[0m\n"
     @just validate kustomize
     @echo ""
@@ -17,6 +18,54 @@ default:
     @echo ""
     @printf "\033[1;34m==> Verifying container images...\033[0m \033[2m(just validate images)\033[0m\n"
     @just validate images
+
+[doc('Check platform version pins across bootstrap, GitOps and CLI tools')]
+versions:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cd "{{ repo_root }}"
+    check() {
+      local component=$1 expected=$2 actual=$3
+      if [[ -z "$expected" || "$expected" == null || "$expected" != "$actual" ]]; then
+        echo "$component version mismatch: expected $expected, found $actual" >&2
+        exit 1
+      fi
+      echo "$component: $actual"
+    }
+
+    for platform in talos kubernetes; do
+      tool=siderolabs/talos
+      if [[ "$platform" == kubernetes ]]; then tool=kubernetes/kubectl; fi
+      version=$(yq -e ".${platform}Version" talos/talconfig.yaml)
+      upgrade=$(yq -e ".spec.$platform.version" "kubernetes/infra/tuppr/upgrades/$platform.yaml")
+      cli=$(yq -oy -p=toml -e ".tools.\"aqua:$tool\"" .mise.toml)
+      check "$platform Tuppr" "$version" "$upgrade"
+      check "$tool" "$version" "v$cli"
+    done
+
+    cilium=$(yq -e '.helmCharts[] | select(.name == "cilium") | .version' kubernetes/infra/cilium/kustomization.yaml)
+    bootstrap=$(awk -F'"' '/^_cilium_chart_version := / {print $2}' kubernetes/bootstrap/mod.just)
+    check "Cilium bootstrap" "$cilium" "$bootstrap"
+    gateway=$(yq -e '.resources[]' kubernetes/infra/gateway-api/kustomization.yaml | cut -d/ -f6 | sort -u)
+    if [[ ! "$gateway" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+      echo "Expected one Gateway API release for all CRDs, found: $gateway" >&2
+      exit 1
+    fi
+    echo "Gateway API: $gateway"
+
+[doc('Exercise the pinned iSCSI probe image with disposable storage (requires Docker)')]
+probe:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cd "{{ repo_root }}"
+    image=$(yq -e '.spec.template.spec.containers[] | select(.name == "probe") | .image' kubernetes/infra/tuppr/upgrades/health-check.yaml)
+    if [[ ! "$image" =~ ^busybox:[0-9]+\.[0-9]+\.[0-9]+@sha256:[0-9a-f]{64}$ ]]; then
+      echo "Expected a digest-pinned BusyBox probe image" >&2
+      exit 1
+    fi
+    docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+      --user 65534:65534 --memory 16m --tmpfs /data:rw,noexec,nosuid,size=1m,mode=1777 \
+      --entrypoint sh "$image" -ec 'date > /data/health && sleep 1 && test -n "$(cat /data/health)"'
 
 # Bash function for error reporting (works in subshells too)
 _error_fn := '
@@ -248,16 +297,12 @@ images:
 
     echo "Extracting images..."
     images=$(find kubernetes/ -name '*.yaml' -not -name '*.sops.yaml' -type f -exec \
-      yq -N '.. | select(has("repository") and has("tag")) | .repository + ":" + (.tag | tostring)' {} + 2>/dev/null \
-      | sort -u \
-      | grep -v '^:$' \
-      | grep -v '^null:' \
-      | grep -v '^\*' \
-      || true)
+      yq -N '.. | select(has("repository") and has("tag")) | .repository + ":" + (.tag | tostring)' {} + \
+      | sort -u | sed -E '/^(:$|null:|\*)/d')
 
     if [ -z "$images" ]; then
-      echo "No images found."
-      exit 0
+      echo "No images found." >&2
+      exit 1
     fi
 
     count=$(echo "$images" | wc -l | tr -d ' ')

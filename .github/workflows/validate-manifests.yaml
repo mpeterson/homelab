@@ -21,6 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       changed-files: ${{ steps.changed-files.outputs.changed_files }}
+      upgrade-files: ${{ steps.upgrade-files.outputs.changed_files }}
     steps:
       - name: Get changed files
         id: changed-files
@@ -29,6 +30,66 @@ jobs:
           patterns: |-
             kubernetes/**/*
             .mise.toml
+            .just/validate.just
+            .github/workflows/validate-manifests.yaml
+
+      - name: Detect upgrade checks
+        id: upgrade-files
+        uses: bjw-s-labs/action-changed-files@147be9638332cf68fd60714a610509d7a9360d60 # v0.7.0
+        with:
+          include_deleted_files: true
+          patterns: |-
+            ansible/**/*
+            .mise.toml
+            talos/talconfig.yaml
+            kubernetes/bootstrap/mod.just
+            kubernetes/infra/**/*
+            .just/validate.just
+            .just/upgrade-review.sh
+            .github/workflows/validate-manifests.yaml
+
+  upgrades:
+    name: Upgrade safeguards
+    needs: filter-changes
+    if: ${{ needs.filter-changes.outputs.upgrade-files != '[]' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Install tools
+        uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
+
+      - name: Verify platform pins
+        run: just validate versions
+
+      - name: Exercise iSCSI health probe
+        if: contains(needs.filter-changes.outputs.upgrade-files, 'upgrades/health-check.yaml') || contains(needs.filter-changes.outputs.upgrade-files, '.just/validate.just') || contains(needs.filter-changes.outputs.upgrade-files, 'validate-manifests.yaml')
+        timeout-minutes: 3
+        run: just validate probe
+
+      - name: Check sample Ansible playbooks
+        if: contains(needs.filter-changes.outputs.upgrade-files, 'ansible/') || contains(needs.filter-changes.outputs.upgrade-files, '.mise.toml') || contains(needs.filter-changes.outputs.upgrade-files, 'validate-manifests.yaml')
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [[ -n "$BASE_SHA" ]] && git diff --quiet "$BASE_SHA" -- ansible .github/workflows/validate-manifests.yaml \
+            && git diff --quiet -G 'pipx:ansible-core' "$BASE_SHA" -- .mise.toml; then
+            exit 0
+          fi
+          git submodule update --init --depth 1 -- ansible/roles/bind9
+          just ansible install
+          just ansible syntax
+
+      - name: Summarize rendered infrastructure changes
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: bash .just/upgrade-review.sh "$BASE_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
 
   kustomize:
     if: ${{ needs.filter-changes.outputs.changed-files != '[]' }}
@@ -105,7 +166,7 @@ jobs:
   validate-success:
     name: All validations passed
     if: ${{ !cancelled() }}
-    needs: [filter-changes, kustomize, helm, velero, images]
+    needs: [filter-changes, upgrades, kustomize, helm, velero, images]
     runs-on: ubuntu-latest
     steps:
       - name: Check validation results
