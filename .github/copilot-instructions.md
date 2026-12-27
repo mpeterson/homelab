@@ -178,11 +178,11 @@ When adding a new app, follow an existing app in the same tier as a template. Lo
   and strict reflinks. Keep staging and snapshots out of the writable library
   root. Keep Plex and Bazarr scoped to `streaming` and TQM to `downloads/torrents`.
 - SABnzbd verifies forwarded headers with `SABNZBD__VERIFY_XFF_HEADER: "1"`
-  and trusts the cluster pod CIDR plus each Talos node's exact `/32` address via
-  `SABNZBD__XFF_TRUSTED_HOSTS`. Cilium Envoy runs with host networking on all
-  nodes, so gateway requests can arrive from node IPs as well as pod IPs.
-  Keep the node entries aligned with `talos/talconfig.yaml`; do not trust the
-  whole node LAN. SABnzbd includes IPv4-mapped IPv6 equivalents automatically.
+  and trusts the cluster pod CIDR plus the production network via
+  `SABNZBD__XFF_TRUSTED_HOSTS: "10.244.0.0/16, 10.3.0.0/24"`.
+  Cilium Envoy runs with host networking on all nodes, so gateway requests can
+  arrive from production node IPs as well as pod IPs. SABnzbd includes
+  IPv4-mapped IPv6 equivalents automatically.
   Validate gateway access from both Arr pods, not only isolated proxy tests.
   Preserve its internal-only route and client-access restrictions.
 - Gateway API installs exactly seven version-matched upstream raw CRDs: standard
