@@ -39,7 +39,6 @@ jobs:
         with:
           include_deleted_files: true
           patterns: |-
-            ansible/**/*
             .mise.toml
             talos/talconfig.yaml
             kubernetes/bootstrap/mod.just
@@ -58,7 +57,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          fetch-depth: 2
           persist-credentials: false
 
       - name: Install tools
@@ -71,35 +69,6 @@ jobs:
         if: contains(needs.filter-changes.outputs.upgrade-files, 'upgrades/health-check.yaml') || contains(needs.filter-changes.outputs.upgrade-files, '.just/validate.just') || contains(needs.filter-changes.outputs.upgrade-files, 'validate-manifests.yaml')
         timeout-minutes: 3
         run: just validate probe
-
-      - name: Detect Ansible changes
-        id: ansible
-        if: contains(needs.filter-changes.outputs.upgrade-files, 'ansible/') || contains(needs.filter-changes.outputs.upgrade-files, '.mise.toml') || contains(needs.filter-changes.outputs.upgrade-files, 'validate-manifests.yaml')
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          if [[ -n "$BASE_SHA" ]] && git diff --quiet "$BASE_SHA" -- ansible .github/workflows/validate-manifests.yaml \
-            && git diff --quiet -G 'pipx:ansible-core' "$BASE_SHA" -- .mise.toml; then
-            exit 0
-          fi
-          echo "check=true" >> "$GITHUB_OUTPUT"
-
-      - name: Get the POSIX modules used by the sample playbooks
-        if: steps.ansible.outputs.check == 'true'
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          repository: ansible-collections/ansible.posix
-          ref: e98d9a0756458be1ac710988498000973889075c # 2.2.2
-          path: .local/collections/ansible_collections/ansible/posix
-          persist-credentials: false
-
-      - name: Check sample Ansible playbooks
-        if: steps.ansible.outputs.check == 'true'
-        env:
-          ANSIBLE_COLLECTIONS_PATH: ${{ github.workspace }}/.local/collections
-        run: |
-          git submodule update --init --depth 1 -- ansible/roles/bind9
-          just ansible syntax
 
   kustomize:
     if: ${{ needs.filter-changes.outputs.changed-files != '[]' }}

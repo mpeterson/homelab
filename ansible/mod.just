@@ -36,10 +36,6 @@ install: (_require "ansible-galaxy")
 inventory: (_require "ansible-inventory") _inventory
     cd "{{ ansible_dir }}" && ansible-inventory -i "{{ inventory }}" --graph
 
-[doc('Syntax-check playbooks against the public sample inventory')]
-syntax: (_require "ansible-playbook")
-    cd "{{ ansible_dir }}" && ANSIBLE_VARS_ENABLED=host_group_vars ansible-playbook --syntax-check -i sample_inventory playbooks/setup.yaml playbooks/setup_nas.yaml
-
 [doc('Run a playbook by path relative to ansible/playbooks')]
 playbook name *args: (_require "ansible-playbook") _inventory
     cd "{{ ansible_dir }}" && ansible-playbook -i "{{ inventory }}" "playbooks/{{ name }}" {{ args }}

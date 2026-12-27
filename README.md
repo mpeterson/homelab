@@ -44,7 +44,6 @@ lists outstanding updates, including PRs with stale labels.
 
 - `just validate versions` checks platform pins against Tuppr, CLI and bootstrap versions.
 - `just validate probe` runs the pinned BusyBox image with Docker and a temporary filesystem, not live iSCSI storage.
-- `just ansible syntax` parses the sample inventory playbooks after `git submodule update --init -- ansible/roles/bind9` and `just ansible install`.
 
 ## Repository Structure
 
