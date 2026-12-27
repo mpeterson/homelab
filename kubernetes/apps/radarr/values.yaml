@@ -96,10 +96,7 @@ persistence:
     server: nas.lan.peterson.com.ar
     path: /nibbler/media/library/
     globalMounts:
-      - path: /data/streaming
-        subPath: streaming
-      - path: /data/downloads
-        subPath: downloads
+      - path: /data
   scripts:
     type: configMap
     name: arr-scripts
