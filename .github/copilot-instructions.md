@@ -247,6 +247,11 @@ Root rules run last; restore the label when overriding an eligible update.
 Keep `app-template` independent of app groups and review ExternalDNS chart and
 image changes together. Keep manifest validation required for `.mise.toml`
 changes: just, yq and promtool patch/minor updates rely on it for automerge.
+Keep crane patch-only and restrict BusyBox and qbrr patch/digest exceptions
+to the iSCSI probe and qbrr image. Never extend these to the Velero canary,
+the Tuppr operator, tqm cleanup or shared charts. `just validate probe` uses
+Docker with disposable storage. `just validate versions` checks pin consistency,
+not upstream compatibility.
 Do not infer runtime safety from rendering alone: GPU Operator and Tuppr patches
 need review of permissions, CRDs, rollout changes, workload health and recovery.
 

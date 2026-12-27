@@ -42,6 +42,9 @@ and [failed checks on automatic updates](https://github.com/mpeterson/homelab/pu
 separately. All major upgrades still open for review. The [Dependency Dashboard](https://github.com/mpeterson/homelab/issues/7)
 lists outstanding updates, including PRs with stale labels.
 
+- `just validate versions` checks platform pins against Tuppr, CLI and bootstrap versions.
+- `just validate probe` runs the pinned BusyBox image with Docker and a temporary filesystem, not live iSCSI storage.
+
 ## Repository Structure
 
 ```text

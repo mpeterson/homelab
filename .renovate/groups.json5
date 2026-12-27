@@ -22,7 +22,7 @@
       groupName: "democratic-csi",
     },
     {
-      description: "Group qbittorrent, tqm, and qbrr into a single PR",
+      description: "Group qBittorrent dependencies independently of tqm and qbrr",
       matchFileNames: ["kubernetes/apps/qbittorrent/**"],
       groupName: "qbittorrent",
     },
