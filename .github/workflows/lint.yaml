@@ -28,12 +28,12 @@ jobs:
             **/*.yml
       - name: Checkout
         if: steps.changed-files.outputs.changed_files != '[]'
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - name: Install tools
         if: steps.changed-files.outputs.changed_files != '[]'
-        uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
+        uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
       - name: Lint
         if: steps.changed-files.outputs.changed_files != '[]'
         run: just lint yaml
@@ -51,12 +51,12 @@ jobs:
             **/*.json5
       - name: Checkout
         if: steps.changed-files.outputs.changed_files != '[]'
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - name: Install tools
         if: steps.changed-files.outputs.changed_files != '[]'
-        uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
+        uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
       - name: Lint
         if: steps.changed-files.outputs.changed_files != '[]'
         run: just lint json
@@ -74,12 +74,12 @@ jobs:
             .github/workflows/*.yml
       - name: Checkout
         if: steps.changed-files.outputs.changed_files != '[]'
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - name: Install tools
         if: steps.changed-files.outputs.changed_files != '[]'
-        uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
+        uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
       - name: Lint
         if: steps.changed-files.outputs.changed_files != '[]'
         run: just lint actions
@@ -96,12 +96,12 @@ jobs:
             **/*.md
       - name: Checkout
         if: steps.changed-files.outputs.changed_files != '[]'
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - name: Install tools
         if: steps.changed-files.outputs.changed_files != '[]'
-        uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
+        uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
       - name: Lint
         if: steps.changed-files.outputs.changed_files != '[]'
         run: just lint markdown
@@ -111,11 +111,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - name: Install tools
-        uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
+        uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
       - name: Lint
         run: just lint renovate
 
