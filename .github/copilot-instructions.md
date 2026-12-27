@@ -176,9 +176,8 @@ When adding a new app, follow an existing app in the same tier as a template. Lo
   the client mount change; never mask the old path.
 - Sonarr, Radarr and cross-seed each mount `/nibbler/media/library/` once
   at `/data`, without subPaths or nested mounts. Preserve hardlink imports
-  and strict reflinks. Before merging, verify the live staging cutover and
-  [library exposure gates](../kubernetes/apps/media-storage.md#common-library-mount).
-  Keep Plex, Bazarr and TQM on their narrower mounts.
+  and strict reflinks. Keep staging and snapshots out of the writable library
+  root. Keep Plex and Bazarr scoped to `streaming` and TQM to `downloads/torrents`.
 - SABnzbd verifies forwarded headers with `SABNZBD__VERIFY_XFF_HEADER: "1"`
   and trusts the cluster pod CIDR via `SABNZBD__XFF_TRUSTED_HOSTS: "10.244.0.0/16"`.
   SABnzbd includes IPv4-mapped IPv6 equivalents automatically. Preserve its
