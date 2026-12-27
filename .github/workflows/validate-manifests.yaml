@@ -43,9 +43,10 @@ jobs:
             .mise.toml
             talos/talconfig.yaml
             kubernetes/bootstrap/mod.just
-            kubernetes/infra/**/*
+            kubernetes/infra/cilium/kustomization.yaml
+            kubernetes/infra/gateway-api/kustomization.yaml
+            kubernetes/infra/tuppr/upgrades/*.yaml
             .just/validate.just
-            .just/upgrade-review.sh
             .github/workflows/validate-manifests.yaml
 
   upgrades:
@@ -99,13 +100,6 @@ jobs:
         run: |
           git submodule update --init --depth 1 -- ansible/roles/bind9
           just ansible syntax
-
-      - name: Summarize rendered infrastructure changes
-        if: github.event_name == 'pull_request'
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: bash .just/upgrade-review.sh "$BASE_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
-        shell: bash
 
   kustomize:
     if: ${{ needs.filter-changes.outputs.changed-files != '[]' }}

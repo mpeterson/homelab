@@ -42,11 +42,6 @@ and [failed checks on automatic updates](https://github.com/mpeterson/homelab/pu
 separately. All major upgrades still open for review. The [Dependency Dashboard](https://github.com/mpeterson/homelab/issues/7)
 lists outstanding updates, including PRs with stale labels.
 
-The **Upgrade safeguards** job compares rendered CRDs, RBAC, admission webhooks
-and workloads for cert-manager, Node Feature Discovery and both ExternalDNS
-deployments. Read the Validate Manifests run summary alongside the full diff.
-The counts flag changes for review, not runtime compatibility.
-
 - `just validate versions` checks platform pins against Tuppr, CLI and bootstrap versions.
 - `just validate probe` runs the pinned BusyBox image with Docker and a temporary filesystem, not live iSCSI storage.
 - `just ansible syntax` parses the sample inventory playbooks after `git submodule update --init -- ansible/roles/bind9` and `just ansible install`.
