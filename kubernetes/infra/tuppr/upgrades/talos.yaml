@@ -5,8 +5,8 @@ metadata:
   name: talos
 spec:
   talos:
-    # renovate: datasource=docker depName=ghcr.io/siderolabs/installer
-    version: v1.14.4
+    # renovate: datasource=github-releases depName=ghcr.io/siderolabs/installer
+    version: v1.14.9
   policy:
     rebootMode: default
   healthChecks:
