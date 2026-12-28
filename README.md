@@ -91,6 +91,10 @@ just ansible playbook bind9/setup.yaml
 Keep credentials encrypted with SOPS even when the inventory repository is
 private. The Age private key must remain outside Git.
 
+For [NAS maintenance and recovery](ansible/NAS-maintenance.md), run
+`just ansible playbook nas_preflight.yaml --check` against both hosts.
+This is a read-only assessment, separate from Samba provisioning.
+
 The BIND playbook forwards public `.il` lookups to unfiltered Quad9 over
 port 53 while Bezeq authoritative servers are unreachable from the LAN.
 Other domains use normal recursion, and local zones are unchanged.

@@ -80,6 +80,10 @@ just ansible nas
 just ansible dns
 ```
 
+Keep `just ansible playbook nas_preflight.yaml --check` read-only and separate
+from NAS setup. Inspect both nodes together. Follow `ansible/NAS-maintenance.md`
+for approval gates, standby-first recovery and client verification.
+
 For existing PVE nginx nodes, use `just ansible playbook proxmox_pve/setup.yaml --tags pve_nginx_cert --limit <host>`
 to deploy only the daily certificate checker. PVE owns renewal. The checker
 requests at most one graceful nginx reload per run, only on a mismatch.

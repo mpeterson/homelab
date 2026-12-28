@@ -1,0 +1,45 @@
+---
+- name: Collect read-only NAS maintenance evidence
+  hosts: nas_nodes
+  gather_facts: false
+  become: true
+  any_errors_fatal: true
+  strategy: linear
+  tasks:
+    - name: Require the complete HA pair
+      ansible.builtin.assert:
+        that:
+          - groups.nas_nodes | length == 2
+          - ansible_play_hosts_all | sort == groups.nas_nodes | sort
+        fail_msg: Run against both NAS nodes without a limit.
+
+    - name: Inspect local state without staging files or refreshing repositories
+      ansible.builtin.raw: |
+        /usr/bin/python3 -B - <<'PY'
+        {{ lookup('ansible.builtin.file', 'nas_preflight.py') }}
+        PY
+      check_mode: false
+      changed_when: false
+      register: nas_probe
+
+    - name: Parse evidence from each host
+      ansible.builtin.set_fact:
+        nas_report: "{{ nas_probe.stdout | from_json }}"
+
+    - name: Show evidence before evaluating blockers
+      ansible.builtin.debug:
+        msg: "{{ nas_report | combine({'resources': nas_report.resources | length}) }}"
+
+    - name: Require consistent ownership and candidates on both hosts
+      run_once: true
+      vars:
+        pair: "{{ groups.nas_nodes | map('extract', hostvars, 'nas_report') | list }}"
+      ansible.builtin.assert:
+        that:
+          - pair | map(attribute='node') | sort == pair[0].placement | sort
+          - pair[0].placement == pair[1].placement
+          - pair[0].resources == pair[1].resources
+          - pair[0].candidates == pair[1].candidates
+          - pair | map(attribute='blockers') | flatten | length == 0
+        fail_msg: Stop. Resolve all blockers and conflicting evidence before maintenance.
+        success_msg: Automated observations agree. Manual recovery, fencing and package review still required.
