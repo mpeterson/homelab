@@ -17,7 +17,7 @@ spec:
   info:
     - name: Chart
       # renovate: datasource=helm registryUrl=https://bjw-s-labs.github.io/helm-charts depName=app-template
-      value: app-template@4.6.2
+      value: app-template@5.5.2
     - name: Image
       # renovate: datasource=docker depName=mauriceboe/trek
       value: mauriceboe/trek:5.3.1@sha256:80696f66e6df61a52632dfaac8f6b73053c6186943adb7e3d173de2af96669c7
