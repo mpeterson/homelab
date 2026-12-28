@@ -62,9 +62,9 @@
     // dependencies, we use prBodyNotes reminders instead of
     // allowedVersions to avoid stale caps.
     {
-      description: "Helm pinned to 3.x — ArgoCD bundles Helm 3.19.4, Helm 4 is incompatible",
+      description: "Keep Helm on the major version bundled with ArgoCD",
       matchDepNames: ["aqua:helm/helm"],
-      allowedVersions: "<4",
+      allowedVersions: ">=4 <5",
     },
     {
       description: "qBittorrent pinned below 5.3 — tracker whitelist supports through 5.2.x",
