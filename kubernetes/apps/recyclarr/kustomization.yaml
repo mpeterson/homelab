@@ -12,6 +12,7 @@ configMapGenerator:
   - name: recyclarr-configmap
     files:
       - recyclarr.yml=./config/recyclarr.yml
+      - settings.yml=./config/settings.yml
 
 helmCharts:
   - name: app-template
