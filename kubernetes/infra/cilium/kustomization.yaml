@@ -9,7 +9,6 @@ generators:
 resources:
   - bgp-control-plane.yaml
   - gateway.yaml
-  - gateway-policy.yaml
   - home-assistant.yaml
   - music-assistant.yaml
 

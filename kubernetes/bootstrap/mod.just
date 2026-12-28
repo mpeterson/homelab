@@ -32,7 +32,6 @@ cilium: (_require "helm" "kubectl")
       --api-versions gateway.networking.k8s.io/v1/GatewayClass \
       -f {{ bootstrap_dir }}/../infra/cilium/values.yaml \
       | kubectl apply --server-side -f -
-    kubectl apply --server-side -f {{ bootstrap_dir }}/../infra/cilium/gateway-policy.yaml
     @echo "Waiting for Cilium agents to be ready..."
     kubectl wait --for=condition=ready pod \
       -l app.kubernetes.io/name=cilium-agent \

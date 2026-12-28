@@ -159,6 +159,37 @@ owner before releasing it. A released reserve shows as `none`. Verify
 `zfs list <pool>`, address the source of growth, then explicitly restore
 the original size when enough space is available.
 
+### Cilium upgrade gates
+
+Cilium 1.20.6 uses Gateway API 1.6.3, as pinned in its
+[version-matched documentation source](https://github.com/cilium/cilium/blob/v1.20.6/Documentation/conf.py).
+Keep the existing seven CRDs, including experimental TLSRoute for its legacy
+served versions. Bootstrap installs the same CRDs before rendering Cilium.
+The chart renders the existing `cilium` GatewayClass and
+`gateway.cilium.io` admission policy and binding. Offline Kustomize and bootstrap
+declare the GatewayClass API capability so they render the same objects as ArgoCD.
+The native policy retains `Fail`/`Deny` for v1 Gateway creates and updates in all
+namespaces: class `cilium` requires exactly one certificate reference per TLS
+Terminate listener. The standalone `gateway-policy.yaml` remains available for
+1.19 recovery but is not referenced by Kustomize or bootstrap with the 1.20 chart.
+
+Rendering and image checks are preflight checks, not approval to promote the CNI.
+Before an approved canary, record the 1.19.11 baseline for real Redis Service DNS
+replies from egress-isolated workloads, permitted and denied policy flows, and
+public/internal HTTPS and MQTTS routing. Repeat the same probes during the canary
+and after promotion, inspecting DNS replies and policy verdicts rather than only
+readiness or generic connectivity. The 1.20.5 canary failed the workload DNS probe;
+1.20.6 is not assumed to fix it. Gateway API in 1.20 also enables host-namespace-only
+socketLB and load-balancer algorithm annotations despite unchanged values.
+Keep workload policies unchanged and verify positive/negative Gateway admission
+cases, including zero/one/multiple certificate references after TLS defaulting.
+
+Before promotion, verify a recoverable backup and the approved CNI recovery path;
+do not treat a manifest build or backup policy check as a restore test. Recovery
+to 1.19 must preserve the admission policy and binding using the retained file,
+without downgrading or deleting Gateway CRDs. CNI changes, recovery, and merging
+require explicit approval; do not enable automated merging.
+
 ### Home Assistant and Music Assistant external access
 
 The public HTTPRoutes in `kubernetes/infra/cilium/` expose Home Assistant at

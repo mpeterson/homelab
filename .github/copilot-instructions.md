@@ -196,13 +196,14 @@ When adding a new app, follow an existing app in the same tier as a template. Lo
   downgrade or delete CRDs during workload recovery.
 - Cilium's `helmCharts.apiVersions` includes `gateway.networking.k8s.io/v1/GatewayClass`
   to make offline/CI rendering deterministic and match native Argo/bootstrap.
-  GatewayClass is already managed. `gateway-policy.yaml` preserves the native
-  Cilium 1.20 Gateway ValidatingAdmissionPolicy/Binding during 1.19 recovery;
-  bootstrap applies the same file. Remove this file, its resource entry and its
-  bootstrap apply when returning to a chart that renders both policy objects.
-  Preserve their Fail/Deny behavior:
+  GatewayClass is already managed. Cilium 1.20.6 renders the native Gateway
+  ValidatingAdmissionPolicy/Binding; `gateway-policy.yaml` is retained unreferenced
+  for 1.19 recovery, not applied by Kustomize or bootstrap. Preserve their Fail/Deny behavior:
   v1 Gateway creates/updates using class `cilium` require exactly one certificate
   reference per TLS Terminate listener across all namespaces.
+  Keep Gateway API at the version supported by the exact Cilium release:
+  1.20.6's `Documentation/conf.py` pins 1.6.3. Do not promote CRDs independently
+  from that compatibility check.
 - Cilium 1.20 enables host-namespace-only socketLB and LB algorithm annotations
   with Gateway API. Unchanged values do not imply unchanged runtime semantics;
   validate baseline/promotion flows and policy verdicts without broadening policies.
