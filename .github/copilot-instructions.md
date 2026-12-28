@@ -66,6 +66,9 @@ All tooling is managed by [mise](https://mise.jdx.dev/) (`.mise.toml`) — run `
 
 ### Ansible
 
+Use `uv` for the mise-managed Ansible controller. The isolated Python 3.13
+environment includes `jmespath` for the Proxmox roles' `json_query` filters.
+
 Operational inventories live in the private sibling `homelab-private` repository. Use
 `just ansible` to list the Ansible recipes. They default to the sibling inventory path;
 set `ANSIBLE_INVENTORY` to use another file or directory.
