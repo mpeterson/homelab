@@ -109,10 +109,11 @@
       labels: ["do-not-merge", "manual-review"],
     },
     {
-      description: "Warn and block: K8s upgrades need verification against Talos support matrix",
+      description: "Limit Kubernetes to the Talos ceiling and at most one minor ahead",
       matchDepNames: ["aqua:kubernetes/kubectl", "ghcr.io/siderolabs/kubelet"],
+      allowedVersions: "<1.38.0 <{{major}}.{{add minor 2}}.0",
       prBodyNotes: [
-        "⚠️ **Coupled dependency**: Verify this K8s version is supported by the current Talos version at the [Talos support matrix](https://docs.siderolabs.com/talos/latest/getting-started/support-matrix/). Tuppr will also validate at runtime. Remove the `do-not-merge` label once verified.",
+        "⚠️ **Coupled dependency**: Upgrade safeguards check the Talos support matrix and Kubernetes upgrade path. Review release notes and live cluster health before removing `do-not-merge`.",
       ],
       labels: ["do-not-merge", "manual-review"],
     },

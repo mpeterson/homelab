@@ -42,7 +42,14 @@ and [failed checks on automatic updates](https://github.com/mpeterson/homelab/pu
 separately. All major upgrades still open for review. The [Dependency Dashboard](https://github.com/mpeterson/homelab/issues/7)
 lists outstanding updates, including PRs with stale labels.
 
-- `just validate versions` checks platform pins against Tuppr, CLI and bootstrap versions.
+- `just validate versions` checks Tuppr, CLI and bootstrap pins. It compares upgrades with
+  `origin/main` (CI uses the PR base SHA), rejects combined or skipped minor upgrades,
+  and requires both the [Talos support matrix](https://docs.siderolabs.com/talos/latest/getting-started/support-matrix/)
+  and [Factory](https://factory.talos.dev/) to confirm compatibility with the P2000 workers' R580 pair.
+- Renovate offers Kubernetes patches and at most the next minor, capped by Talos.
+  When a Talos minor changes the supported range, update the first Kubernetes
+  `allowedVersions` bound in `renovate.json5` to exclude the first unsupported minor.
+  Keep the dynamic second bound and review each rollout separately.
 - `just validate probe` runs the pinned BusyBox image with Docker and a temporary filesystem, not live iSCSI storage.
 
 ## Repository Structure

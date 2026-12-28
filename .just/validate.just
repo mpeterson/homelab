@@ -43,6 +43,8 @@ versions:
       check "$tool" "$version" "v$cli"
     done
 
+    git show "${PLATFORM_BASE:-origin/main}:talos/talconfig.yaml" | yq -o=json '.' - | python3 .just/platform_check.py
+
     cilium=$(yq -e '.helmCharts[] | select(.name == "cilium") | .version' kubernetes/infra/cilium/kustomization.yaml)
     bootstrap=$(awk -F'"' '/^_cilium_chart_version := / {print $2}' kubernetes/bootstrap/mod.just)
     check "Cilium bootstrap" "$cilium" "$bootstrap"

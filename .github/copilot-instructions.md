@@ -261,7 +261,10 @@ Allow BusyBox minor, patch and digest updates only for the iSCSI probe.
 Never extend these exceptions to the Velero canary,
 the Tuppr operator, tqm cleanup or shared charts. `just validate probe` uses
 Docker with disposable storage. `just validate versions` checks pin consistency,
-not upstream compatibility.
+separate one-minor upgrade paths against `PLATFORM_BASE` (default `origin/main`),
+the versioned Talos support matrix and both GPU workers' Factory R580 builds.
+Keep the Kubernetes `allowedVersions` ceiling aligned with that matrix and
+preserve its dynamic one-minor limit. Missing upstream evidence fails validation.
 Do not infer runtime safety from rendering alone: GPU Operator and Tuppr patches
 need review of permissions, CRDs, rollout changes, workload health and recovery.
 
