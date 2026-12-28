@@ -77,8 +77,10 @@
       groupName: "argocd",
     },
     {
-      description: "Group Talos CLI (mise) into talos group",
-      matchDepNames: ["aqua:siderolabs/talos"],
+      description: "Use the same Talos releases for talosctl, talconfig and Tuppr",
+      matchDepNames: ["aqua:siderolabs/talos", "ghcr.io/siderolabs/installer"],
+      overrideDatasource: "github-releases",
+      overridePackageName: "siderolabs/talos",
       groupName: "talos",
     },
     {
@@ -92,18 +94,10 @@
       groupName: "sops",
     },
     {
-      description: "Group Talos installer versions (Tuppr CRD + talconfig) with talosctl CLI",
-      matchPackageNames: ["ghcr.io/siderolabs/installer"],
-      groupName: "talos",
-    },
-    {
-      description: "Group Kubernetes kubelet versions (Tuppr CRD + talconfig) with kubectl CLI",
-      matchPackageNames: ["ghcr.io/siderolabs/kubelet"],
-      groupName: "kubernetes-version",
-    },
-    {
-      description: "Group kubectl CLI (mise) with Kubernetes version",
-      matchDepNames: ["aqua:kubernetes/kubectl"],
+      description: "Use the same Kubernetes releases for kubectl, talconfig and Tuppr",
+      matchDepNames: ["aqua:kubernetes/kubectl", "ghcr.io/siderolabs/kubelet"],
+      overrideDatasource: "github-releases",
+      overridePackageName: "kubernetes/kubernetes",
       groupName: "kubernetes-version",
     },
     {

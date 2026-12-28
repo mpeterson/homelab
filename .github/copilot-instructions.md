@@ -255,6 +255,8 @@ Configured in `renovate.json5` + `.renovate/` modules. Check those files for cur
 
 Set `manual-review` before automerge exceptions in `.renovate/autoMerge.json5`.
 Root rules run last; restore the label when overriding an eligible update.
+Use each platform's upstream GitHub releases for all three version pins (mise,
+talconfig and Tuppr). Keep patches separate from minors and run `just validate versions`.
 Keep `app-template` independent of app groups and review ExternalDNS chart and
 image changes together. Keep manifest validation required for `.mise.toml`
 changes: just, yq and promtool patch/minor updates rely on it for automerge.
