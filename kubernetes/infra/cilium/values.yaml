@@ -34,7 +34,7 @@ dashboards:
     grafana_folder: Cilium
   enabled: true
 
-# Keep the empty ConfigMap entries and rollout checksum stable across Helm 3 and 4.
+# Helm 4 omits null defaults; preserve the empty ConfigMap entries.
 debug:
   verbose: ""
 
