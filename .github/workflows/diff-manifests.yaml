@@ -66,12 +66,15 @@ jobs:
       - name: Post diff as PR comment
         if: ${{ steps.diff.outputs.has_diff == 'true' }}
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          DIFF_FILE: ${{ steps.diff.outputs.diff_file }}
+          PR: ${{ github.event.number }}
         run: |
-          gh pr comment ${{ github.event.number }} \
-            --repo ${{ github.repository }} \
-            --body-file "${{ steps.diff.outputs.diff_file }}" \
-            --edit-last 2>/dev/null || \
-          gh pr comment ${{ github.event.number }} \
-            --repo ${{ github.repository }} \
-            --body-file "${{ steps.diff.outputs.diff_file }}"
+          repo="repos/$GITHUB_REPOSITORY"
+          id=$(gh api --paginate "$repo/issues/$PR/comments" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("## Argo CD Diff Preview"))) | .id')
+          if [[ -n "$id" ]]; then
+            gh api --silent -X PATCH "$repo/issues/comments/${id%%$'\n'*}" -F "body=@$DIFF_FILE"
+          else
+            gh api --silent "$repo/issues/$PR/comments" -F "body=@$DIFF_FILE"
+          fi

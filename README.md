@@ -50,6 +50,9 @@ lists outstanding updates, including PRs with stale labels.
   When a Talos minor changes the supported range, update the first Kubernetes
   `allowedVersions` bound in `renovate.json5` to exclude the first unsupported minor.
   Keep the dynamic second bound and review each rollout separately.
+- CI runs the online checks for platform pin, GPU schematic and compatibility rule changes.
+  On same-repository PRs with write permission it updates one **Platform compatibility**
+  comment with the verdict and revision. Forks get the check without a comment.
 - `just validate probe` runs the pinned BusyBox image with Docker and a temporary filesystem, not live iSCSI storage.
 
 ## Repository Structure

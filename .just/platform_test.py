@@ -1,9 +1,37 @@
 import unittest
+from unittest.mock import patch
+from urllib.error import HTTPError
 
-from platform_check import DRIVER, TOOLKIT, check_gpu, check_matrix, check_path
+from platform_check import DRIVER, TOOLKIT, check_gpu, check_matrix, check_path, fetch, relevant
 
 
 class PlatformTests(unittest.TestCase):
+    def test_only_platform_diffs_trigger_upstream_checks(self):
+        changes = {
+            ".mise.toml": '+"aqua:casey/just" = "1.60.0"',
+            "talos/talconfig.yaml": "+  installDisk: /dev/sda",
+            "kubernetes/infra/tuppr/upgrades/talos.yaml": "+      timeout: 10m",
+        }
+        with patch("platform_check.subprocess.check_output",
+                   side_effect=lambda cmd, **kwargs: changes.get(cmd[-1], "")):
+            self.assertFalse(relevant("base"))
+            for path, line in [
+                (".mise.toml", '+"aqua:kubernetes/kubectl" = "1.35.12"'),
+                ("talos/talconfig.yaml", "-talosVersion: v1.14.4"),
+                ("talos/talconfig.yaml", "-          - siderolabs/nonfree-kmod-nvidia-lts"),
+                ("kubernetes/infra/tuppr/upgrades/talos.yaml", "+    version: v1.14.9"),
+            ]:
+                with patch.dict(changes, {path: line}):
+                    self.assertTrue(relevant("base"))
+
+    @patch("platform_check.time.sleep")
+    @patch("platform_check.urlopen")
+    def test_upstream_unavailable_fails_closed(self, request, sleep):
+        request.side_effect = HTTPError("https://example.org", 503, "Unavailable", {}, None)
+        with self.assertRaisesRegex(RuntimeError, "Unavailable"):
+            fetch("https://example.org")
+        self.assertEqual(request.call_count, 3)
+
     def test_sequential_changes(self):
         base = {"talosVersion": "v1.14.4", "kubernetesVersion": "v1.35.3"}
         check_path(base, dict(base, kubernetesVersion="v1.35.12"))

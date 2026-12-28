@@ -55,6 +55,12 @@ jobs:
     needs: filter-changes
     if: ${{ needs.filter-changes.outputs.upgrade-files != '[]' }}
     runs-on: ubuntu-latest
+    env:
+      PLATFORM_BASE: ${{ github.event.pull_request.base.sha || github.sha }}
+    outputs:
+      relevant: ${{ steps.scope.outputs.relevant }}
+      verdict: ${{ steps.compatibility.outcome }}
+      details: ${{ steps.compatibility.outputs.details }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -65,17 +71,76 @@ jobs:
       - name: Install tools
         uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
 
-      - name: Verify platform pins
-        env:
-          PLATFORM_BASE: ${{ github.event.pull_request.base.sha || github.sha }}
+      - name: Detect platform changes
+        id: scope
+        run: |
+          relevant=$(python3 .just/platform_check.py --relevant "$PLATFORM_BASE")
+          echo "relevant=$relevant" >> "$GITHUB_OUTPUT"
+
+      - name: Verify Talos and Kubernetes compatibility
+        id: compatibility
+        if: steps.scope.outputs.relevant == 'true' || github.event_name == 'workflow_dispatch'
+        run: |
+          result=0
+          just validate compatibility > "$RUNNER_TEMP/platform.log" 2>&1 || result=$?
+          cat "$RUNNER_TEMP/platform.log"
+          echo "details=$(head -c 2000 "$RUNNER_TEMP/platform.log" | base64 -w0)" >> "$GITHUB_OUTPUT"
+          exit "$result"
+
+      - name: Verify local pins and safeguard tests
         run: |
           python3 -B -m unittest discover -s .just -p 'platform_test.py'
-          just validate versions
+          if [[ "${{ steps.compatibility.outcome }}" == skipped ]]; then
+            just validate pins
+          fi
+          just validate bootstrap-pins
 
       - name: Exercise iSCSI health probe
         if: contains(needs.filter-changes.outputs.upgrade-files, 'upgrades/health-check.yaml') || contains(needs.filter-changes.outputs.upgrade-files, '.just/validate.just') || contains(needs.filter-changes.outputs.upgrade-files, 'validate-manifests.yaml')
         timeout-minutes: 3
         run: just validate probe
+
+  platform-comment:
+    name: Report platform compatibility
+    needs: upgrades
+    if: >-
+      !cancelled() && needs.upgrades.outputs.relevant == 'true' &&
+      github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Update compatibility comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          VERDICT: ${{ needs.upgrades.outputs.verdict }}
+          DETAILS: ${{ needs.upgrades.outputs.details }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          current=$(gh api "$repo/pulls/$PR" --jq .head.sha)
+          [[ "$current" == "$HEAD_SHA" ]] || exit 0
+          marker='<!-- platform-compatibility -->'
+          verdict='Blocked: compatibility not verified'
+          if [[ "$VERDICT" == success ]]; then verdict='Compatible — manual review required'; fi
+          {
+            echo "$marker"
+            echo "### Platform compatibility: $verdict"
+            echo
+            echo "Revision \`${HEAD_SHA:0:7}\` · [Upgrade safeguards]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
+            echo
+            printf '%s' "$DETAILS" | base64 -d | sed 's/^/    /'
+          } > report.md
+          id=$(gh api --paginate "$repo/issues/$PR/comments" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- platform-compatibility -->"))) | .id')
+          if [[ -n "$id" ]]; then
+            gh api --silent -X PATCH "$repo/issues/comments/${id%%$'\n'*}" -F body=@report.md
+          else
+            gh api --silent "$repo/issues/$PR/comments" -F body=@report.md
+          fi
 
   kustomize:
     if: ${{ needs.filter-changes.outputs.changed-files != '[]' }}

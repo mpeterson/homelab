@@ -20,7 +20,17 @@ default:
     @just validate images
 
 [doc('Check platform version pins across bootstrap, GitOps and CLI tools')]
-versions:
+versions: compatibility bootstrap-pins
+
+[private]
+compatibility: pins
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cd "{{ repo_root }}"
+    git show "${PLATFORM_BASE:-origin/main}:talos/talconfig.yaml" | yq -o=json '.' - | python3 .just/platform_check.py
+
+[private]
+pins:
     #!/usr/bin/env bash
     set -euo pipefail
     cd "{{ repo_root }}"
@@ -43,11 +53,18 @@ versions:
       check "$tool" "$version" "v$cli"
     done
 
-    git show "${PLATFORM_BASE:-origin/main}:talos/talconfig.yaml" | yq -o=json '.' - | python3 .just/platform_check.py
-
+[private]
+bootstrap-pins:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cd "{{ repo_root }}"
     cilium=$(yq -e '.helmCharts[] | select(.name == "cilium") | .version' kubernetes/infra/cilium/kustomization.yaml)
     bootstrap=$(awk -F'"' '/^_cilium_chart_version := / {print $2}' kubernetes/bootstrap/mod.just)
-    check "Cilium bootstrap" "$cilium" "$bootstrap"
+    if [[ -z "$cilium" || "$cilium" != "$bootstrap" ]]; then
+      echo "Cilium bootstrap version mismatch: expected $cilium, found $bootstrap" >&2
+      exit 1
+    fi
+    echo "Cilium bootstrap: $bootstrap"
     gateway=$(yq -e '.resources[]' kubernetes/infra/gateway-api/kustomization.yaml | cut -d/ -f6 | sort -u)
     if [[ ! "$gateway" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
       echo "Expected one Gateway API release for all CRDs, found: $gateway" >&2
