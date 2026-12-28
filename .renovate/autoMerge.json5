@@ -9,6 +9,7 @@
     {
       description: "Tier 1: Automerge patch + minor for low-risk apps and infra",
       matchFileNames: [
+        "kubernetes/apps/bar-assistant/**",
         "kubernetes/apps/bazarr/**",
         "kubernetes/apps/cross-seed/**",
         "kubernetes/apps/custom-arrscripts/**",
@@ -43,11 +44,20 @@
     {
       description: "Tier 2: Automerge patch only for medium-risk apps",
       matchFileNames: [
-        "kubernetes/apps/bar-assistant/**",
         "kubernetes/apps/mosquitto/**",
         "kubernetes/apps/paperless/**",
       ],
       matchUpdateTypes: ["patch", "digest", "pin", "pinDigest"],
+      automerge: true,
+      automergeType: "pr",
+      labels: [],
+    },
+    {
+      description: "Automerge Paperless Valkey minors without enabling Paperless image minors",
+      matchFileNames: ["kubernetes/apps/paperless/values.yaml"],
+      matchDatasources: ["docker"],
+      matchPackageNames: ["ghcr.io/valkey-io/valkey"],
+      matchUpdateTypes: ["minor"],
       automerge: true,
       automergeType: "pr",
       labels: [],
