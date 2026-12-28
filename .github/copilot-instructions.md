@@ -226,6 +226,10 @@ When adding a new app, follow an existing app in the same tier as a template. Lo
 - Container images are pinned with digest: `repository/image:tag@sha256:...`
 - New apps must be added to the tier's root `kustomization.yaml`
 - Most apps use the bjw-s `app-template` chart; some infra apps use dedicated charts
+- For `app-template`, pin the YAML language server header in each values file to
+  `common-<chart version>/charts/library/common/values.schema.json` as in Sonarr.
+  Renovate tracks these headers with the shared chart. Set deployment strategy
+  under `controllers.<name>.strategy`, not at the root (default `Recreate`).
 
 ### Secrets (SOPS + KSOPS)
 

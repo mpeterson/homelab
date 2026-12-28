@@ -17,7 +17,7 @@ spec:
   info:
     - name: Chart
       # renovate: datasource=helm registryUrl=https://bjw-s-labs.github.io/helm-charts depName=app-template
-      value: app-template@4.6.2
+      value: app-template@5.5.2
     - name: Image
       # renovate: datasource=docker depName=ghcr.io/stirling-tools/s-pdf
       value: ghcr.io/stirling-tools/s-pdf:3.6.3-fat@sha256:64f0e6ba4b265279c1eb66acde1c65fc37de5806e0bab2a39b4c1a441766e8b1
