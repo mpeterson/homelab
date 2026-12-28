@@ -82,7 +82,7 @@ persistence:
   config:
     storageClass: zfs-generic-iscsi-csi-xfs
     accessMode: ReadWriteOnce
-    size: 500Mi
+    size: 3Gi
     globalMounts:
       - path: /config
   temp:
