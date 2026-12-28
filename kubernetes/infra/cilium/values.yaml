@@ -34,6 +34,10 @@ dashboards:
     grafana_folder: Cilium
   enabled: true
 
+# Keep the empty ConfigMap entries and rollout checksum stable across Helm 3 and 4.
+debug:
+  verbose: ""
+
 devices: ens18
 
 enableIPv4BIGTCP: true
@@ -80,6 +84,9 @@ loadBalancer:
 localRedirectPolicies:
   enabled: true
 
+nodePort:
+  addresses: []
+
 operator:
   dashboards:
     annotations:
@@ -89,6 +96,8 @@ operator:
     serviceMonitor:
       enabled: true
   rollOutPods: true
+
+policyCIDRMatchMode: []
 
 prometheus:
   enabled: true
