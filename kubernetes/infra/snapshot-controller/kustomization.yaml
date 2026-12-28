@@ -12,3 +12,4 @@ helmCharts:
     version: 5.4.1
     releaseName: snapshot-controller
     namespace: *ns
+    valuesFile: values.yaml

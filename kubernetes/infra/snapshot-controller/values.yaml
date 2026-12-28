@@ -1,0 +1,4 @@
+---
+# Preserve conversion between the group snapshot CRDs' stored beta versions.
+webhook:
+  enabled: true
