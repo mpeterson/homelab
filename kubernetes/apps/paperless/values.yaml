@@ -26,11 +26,12 @@ controllers:
           PAPERLESS_EXPORT_DIR: /data/nas/export
           PAPERLESS_MEDIA_ROOT: /data/local/media
           PAPERLESS_FILENAME_FORMAT: "{{ `{{ created }}-{{ correspondent }}-{{ title }}` }}"
-          PAPERLESS_CONSUMER_POLLING: "60"
+          PAPERLESS_CONSUMER_POLLING_INTERVAL: "60"
           PAPERLESS_CONSUMER_RECURSIVE: "true"
           PAPERLESS_CONSUMER_SUBDIRS_AS_TAGS: "true"
           PAPERLESS_OCR_LANGUAGE: eng+spa+heb
           PAPERLESS_OCR_LANGUAGES: heb
+          PAPERLESS_ARCHIVE_FILE_GENERATION: always
           PAPERLESS_CONSUMER_ENABLE_BARCODES: "true"
           PAPERLESS_CONSUMER_ENABLE_ASN_BARCODE: "true"
           PAPERLESS_REDIS: redis://paperless-redis.selfhosted.svc.cluster.local:6379
