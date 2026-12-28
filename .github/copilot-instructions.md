@@ -176,6 +176,8 @@ When adding a new app, follow an existing app in the same tier as a template. Lo
   built-in daily sync at 00:00 UTC. Keep its API authenticated and internal-only,
   its state at `/config/state` on the existing PVC, and scheduling in
   `config/settings.yml`. It does not delete unused quality profiles.
+  Its UI uses `recyclarr.lan.peterson.com.ar` on the internal Gateway with
+  local sign-in; keep the generated password SOPS-encrypted and file-mounted.
 - qBittorrent and SABnzbd mount incomplete downloads from the sibling
   `/nibbler/media/incomplete-downloads/` export, not through the library.
   Preserve client paths and separate completed mounts under `/nibbler/media/library/`.

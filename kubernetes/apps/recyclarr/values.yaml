@@ -25,6 +25,8 @@ controllers:
           TZ: UTC
           RECYCLARR_STATE_DIR: /config/state
           RECYCLARR_API_KEY_FILE: /secrets/recyclarr_api_key
+          RECYCLARR_AUTH_USERNAME: admin
+          RECYCLARR_AUTH_PASSWORD_FILE: /secrets/recyclarr_password
         probes:
           startup:
             enabled: true
@@ -76,6 +78,26 @@ service:
       http:
         port: 7982
 
+route:
+  app:
+    enabled: true
+    kind: HTTPRoute
+    hostnames:
+      - recyclarr.lan.peterson.com.ar
+    parentRefs:
+      - kind: Gateway
+        name: internal-gateway
+        namespace: network
+        sectionName: https
+    rules:
+      - backendRefs:
+          - name: recyclarr
+            port: 7982
+        matches:
+          - path:
+              type: PathPrefix
+              value: /
+
 persistence:
   config:
     storageClass: zfs-generic-iscsi-csi-xfs
@@ -104,6 +126,9 @@ persistence:
         readOnly: true
       - path: /secrets/recyclarr_api_key
         subPath: recyclarr_api_key
+        readOnly: true
+      - path: /secrets/recyclarr_password
+        subPath: recyclarr_password
         readOnly: true
   tmp:
     type: emptyDir
