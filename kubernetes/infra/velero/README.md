@@ -6,21 +6,22 @@ managed Backblaze B2 bucket `backup-talos-proxmox-cluster` through the
 
 ## Backblaze plugin compatibility
 
-The AWS plugin is pinned to the `v1.14.3-rc.2` prerelease for its Backblaze B2
-compatibility fixes. Version `v1.14.2` sends an empty `x-amz-tagging` header that B2
+Keep the CLI aligned with the Velero server rendered by the Helm chart.
+Velero 1.18.x requires the [AWS plugin 1.14.x][aws-compatibility]; do not move
+to plugin 1.15.x until the server and node agent are on 1.19.x.
+Version `v1.14.2` sends an empty `x-amz-tagging` header that B2
 rejects, preventing backup metadata and log uploads even when the storage location
 reports `Available`.
 
-The prerelease [omits tagging when no tags are configured][aws-tagging-fix] and
+The stable `v1.14.5` plugin [omits tagging when no tags are configured][aws-tagging-fix] and
 [disables checksum encapsulation when the checksum algorithm is empty][aws-checksum-fix].
 Keep `checksumAlgorithm: ""` in the backup storage location configuration.
 
-Move to a stable plugin release containing both fixes when available. Renovate uses
-SemVer for this image so the `-rc.2` suffix does not block future stable updates;
-prereleases are not enabled globally. Storage availability and Pod readiness alone
+Storage availability and Pod readiness alone
 do not prove backup writes work: verify successful metadata and log uploads from a
 backup after the update.
 
+[aws-compatibility]: https://github.com/velero-io/velero-plugin-for-aws/tree/v1.15.0#compatibility
 [aws-tagging-fix]: https://github.com/velero-io/velero-plugin-for-aws/pull/309
 [aws-checksum-fix]: https://github.com/velero-io/velero-plugin-for-aws/pull/313
 
