@@ -97,6 +97,17 @@
     },
     {
       customType: "regex",
+      description: "Track app-template values schemas with the shared Helm chart",
+      managerFilePatterns: ["/^kubernetes/(?:apps|infra)/[^/]+/values(?:-[^/]+)?\\.yaml$/"],
+      matchStrings: [
+        "# yaml-language-server: \\$schema=https://raw\\.githubusercontent\\.com/bjw-s-labs/helm-charts/common-(?<currentValue>[^/\\s]+)/charts/library/common/values\\.schema\\.json",
+      ],
+      depNameTemplate: "app-template",
+      datasourceTemplate: "helm",
+      registryUrlTemplate: "https://bjw-s-labs.github.io/helm-charts",
+    },
+    {
+      customType: "regex",
       description: "Track Helm chart versions in ArgoCD Application spec.info fields",
       managerFilePatterns: ["/kubernetes/.+/app\\.yaml$/"],
       matchStrings: [
