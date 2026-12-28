@@ -1,0 +1,7 @@
+---
+server:
+  schedule:
+    enabled: true
+    cron: "0 0 * * *"
+  logging:
+    format: text
