@@ -17,7 +17,7 @@ spec:
   info:
     - name: Chart
       # renovate: datasource=helm registryUrl=https://bjw-s-labs.github.io/helm-charts depName=app-template
-      value: app-template@4.6.2
+      value: app-template@5.5.2
     - name: Server Image
       # renovate: datasource=docker depName=barassistant/server
       value: barassistant/server:6.17.1@sha256:352b5d4ad44591093166a936bb81a5847bd77bb5c38b28952733738634941f9b
