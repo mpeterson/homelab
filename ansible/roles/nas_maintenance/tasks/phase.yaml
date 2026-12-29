@@ -3,7 +3,7 @@
   ansible.builtin.command:
     argv: ["{{ ansible_playbook_python }}", "{{ _nas_guard }}"]
     stdin: >-
-      {{ dict(action='begin', phase=nas_phase, approval=nas_approval,
+      {{ dict(action='begin', phase=_nas_phase, approval=_nas_approval, automatic=_nas_automatic,
               config=_nas_config, snapshot=_nas_snapshot | default({})) | to_json }}
   register: _nas_claim
   changed_when: false
@@ -12,10 +12,16 @@
   ansible.builtin.set_fact:
     _nas_run: "{{ _nas_claim.stdout | from_json }}"
 
+- name: Require the reviewed workload controller before automatic maintenance
+  ansible.builtin.include_tasks: workloads.yaml
+  vars:
+    _nas_action: preflight
+  when: _nas_automatic and _nas_phase == 'standby'
+
 - name: Refresh both views after claiming the phase
   ansible.builtin.include_tasks: observe.yaml
   vars:
-    _nas_step: initial
+    _nas_step: "{{ 'serving' if _nas_automatic and _nas_phase == 'handoff' else 'initial' }}"
 
 - name: Stage a signed transaction on each host
   ansible.builtin.include_tasks: packages.yaml
@@ -25,7 +31,7 @@
   loop: "{{ _nas_hosts.keys() | list }}"
   loop_control:
     loop_var: _nas_member
-  when: nas_phase == 'prepare'
+  when: _nas_phase == 'prepare'
 
 - name: Revalidate both staged transactions before the first change
   ansible.builtin.include_tasks: packages.yaml
@@ -35,14 +41,20 @@
   loop: "{{ _nas_hosts.keys() | list }}"
   loop_control:
     loop_var: _nas_member
-  when: nas_phase == 'standby'
+  when: _nas_phase == 'standby'
 
 - name: Transfer the complete service to the updated peer
   ansible.builtin.include_tasks: handoff.yaml
-  when: nas_phase == 'handoff'
+  when: _nas_phase == 'handoff'
+
+- name: Resume clients only after validating every mapping on the new owner
+  ansible.builtin.include_tasks: workloads.yaml
+  vars:
+    _nas_action: resume
+  when: _nas_automatic and _nas_phase == 'handoff'
 
 - name: Require repeated fresh client evidence after handoff
-  when: nas_phase in ['verify', 'finish']
+  when: _nas_phase in ['verify', 'finish']
   block:
     - name: Separate the two observation samples
       ansible.builtin.pause:
@@ -51,21 +63,30 @@
       ansible.builtin.include_tasks: observe.yaml
       vars:
         _nas_step: verified
+    - name: Require independent workload recovery in automatic mode
+      ansible.builtin.include_tasks: workloads.yaml
+      vars:
+        _nas_action: verify
+      when: _nas_automatic
 
 - name: Update only the verified non-serving host
   ansible.builtin.include_tasks: update.yaml
   vars:
-    _nas_node: "{{ _nas_run.standby if nas_phase == 'standby' else _nas_run.active }}"
-  when: nas_phase in ['standby', 'finish']
+    _nas_node: "{{ _nas_run.standby if _nas_phase == 'standby' else _nas_run.active }}"
+  when: _nas_phase in ['standby', 'finish']
 
 - name: Persist successful phase and next approval
   ansible.builtin.command:
     argv: ["{{ ansible_playbook_python }}", "{{ _nas_guard }}"]
     stdin: >-
-      {{ dict(action='end', phase=nas_phase, run=_nas_run, snapshot=_nas_snapshot,
-              staged=_nas_staged, baseline=_nas_baseline | default({})) | to_json }}
+      {{ dict(action='end', phase=_nas_phase, run=_nas_run, snapshot=_nas_snapshot, staged=_nas_staged) | to_json }}
   register: _nas_result
   changed_when: false
+
+- name: Carry only the just-completed run's next token through automatic execution
+  ansible.builtin.set_fact:
+    _nas_approval: "{{ (_nas_result.stdout | from_json).approval }}"
+  when: _nas_automatic
 
 - name: Report the next phase and private review file
   ansible.builtin.debug:
@@ -76,14 +97,16 @@
       review: "~/.local/state/homelab/nas-update/{{ result.id }}.review.json"
       active: "{{ _nas_snapshot.active }}"
       standby: "{{ _nas_snapshot.standby }}"
-      clients: "{{ _nas_snapshot.clients }}"
+      clients: "{{ _nas_snapshot.clients | dict2items | rejectattr('key', 'equalto', 'attachments') | items2dict }}"
   vars:
     result: "{{ _nas_result.stdout | from_json }}"
 
-- name: Require a fresh storage review before releasing the former active
+- name: Report the manual workload boundary
   ansible.builtin.debug:
-    msg: >-
-      Check the expected iSCSI LUN identities, capacities, write access and data
-      on the clients, and verify NFS I/O. Only then set client_storage to true
-      in the review file. A reconnected session can still expose the wrong disk.
-  when: nas_phase == 'verify'
+    msg: "{{ instructions[_nas_phase] }}"
+  vars:
+    instructions:
+      standby: Stop workloads, unmount storage and log out all clients cleanly. Keep them stopped through handoff.
+      handoff: LUN mappings match. Resume the original clients and workloads, then run verify.
+      verify: Confirm normal application I/O, then set workloads_healthy in the review file before finish.
+  when: not _nas_automatic and _nas_phase in instructions

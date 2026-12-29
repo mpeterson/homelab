@@ -30,6 +30,8 @@ def connections(current, baseline):
         missing = set(baseline[protocol]) - set(current[protocol])
         require(not missing, f"Awaiting {protocol} reconnection from {sorted(missing)}")
         require(current[protocol] and baseline[protocol], f"No confirmed {protocol} clients")
+    require(baseline["attachments"] and set(baseline["attachments"]) <= set(current["attachments"]),
+            "Awaiting original iSCSI target/initiator attachments")
 
 
 def boot_ok(host):
@@ -57,7 +59,8 @@ def assess(request):
     require(view["standby"] == ([] if step == "eligible" else [standby]), "Unexpected standby state")
     owner, peer = hosts[active], hosts[standby]
     require(owner["guid"] and not peer["guid"] and owner["vip"] == peer["vip"], "Pool or VIP mismatch")
-    identity = dict(guid=owner["guid"], vip=owner["vip"], resources=digest(view["resources"]),
+    require(owner["luns"] and not peer["luns"], "Missing or misplaced LUNs")
+    identity = dict(guid=owner["guid"], vip=owner["vip"], luns=owner["luns"], resources=digest(view["resources"]),
                     exports=owner["exports"], policy=view["policy"], fence_devices=view["fence_devices"])
     summary = dict(active=active, standby=standby, clients=owner["clients"], identity=identity,
                    nodes={n: {k: h[k] for k in ("kernel", "default", "boot", "zfs", "loaded", "built",
@@ -66,7 +69,7 @@ def assess(request):
         return summary
     swapped = phase in ("verify", "finish") or step == "transferred"
     if run:
-        require(run["identity"] == identity, "Pool, VIP, exports, policy or resources changed")
+        require(run["identity"] == identity, "Pool, VIP, exports, LUN mappings, policy or resources changed")
         require(active == run["standby" if swapped else "active"], "Unexpected change of active node")
         require(run["config"] == digest(config), "Maintenance configuration changed")
         for name, h in hosts.items():
@@ -84,7 +87,14 @@ def assess(request):
         if run and "targets" in run and (name == run["standby"] and phase in ("handoff", "verify", "finish")
                                          or name == standby and step == "updated"):
             require(on_target(h, run["targets"]), f"Approved stack not running on {name}")
-    if step not in ("transferred", "eligible"):
+    if phase == "handoff" and step != "serving":
+        require(not any(h["clients"]["busy"] for h in hosts.values()),
+                "Keep workloads stopped: NFS, iSCSI or SMB clients remain")
+        require(not owner["blocked"], "Resolve the NFSD incident before releasing storage")
+        if step in ("released", "eligible", "transferred"):
+            require(not any(h["clients"]["cached_exports"] for h in hosts.values()),
+                    "Kernel NFS exports remain or were repopulated during handoff")
+    else:
         connections(owner["clients"], run["clients"] if run else owner["clients"])
     if step == "recovered":
         require(peer["kernel"] == run["nodes"][standby]["kernel"], "Fallback kernel did not boot")
@@ -126,17 +136,22 @@ def journal(root, request):
             run = dict(id=uuid.uuid4().hex, config=digest(request["config"]), **request["snapshot"])
         else:
             require(run["config"] == digest(request["config"]), "Configuration changed since prepare")
-            if request["action"] == "begin":
+            if request["action"] == "begin" and not request.get("automatic"):
                 return run
-            require(phase in ("standby", "handoff", "finish") and request["run"] == run, "Stale approval")
+            if request["action"] == "claim":
+                require(phase in ("standby", "handoff", "finish") and request["run"] == run, "Stale approval")
             review = root / (run["id"] + ".review.json")
             require(0 <= time.time() - review.stat().st_mtime <= 86400, "Refresh maintenance window evidence")
             evidence = json.loads(review.read_text())
             for key in REVIEW:
                 require(evidence.get(key) is True, f"Review required: {key}")
-            if phase == "finish":
-                require(evidence.get("client_storage") is True and review.stat().st_mtime >= run["verified_at"],
-                        "Confirm client-visible storage after verification before updating the former active")
+            if request.get("automatic"):
+                require(evidence.get("automatic") is True, "Automatic execution was not approved")
+            elif phase == "finish":
+                require(evidence.get("workloads_healthy") is True and review.stat().st_mtime >= run["verified_at"],
+                        "Confirm application recovery after verification before updating the former active")
+            if request["action"] == "begin":
+                return run
         run["busy"] = phase
     else:
         require(run["id"] == request["run"]["id"] and run.get("busy", run.get("next")) == phase,
@@ -146,14 +161,14 @@ def journal(root, request):
             changed = prepare_result(run, request["staged"])
             (root / (run["id"] + ".packages.json")).write_text(json.dumps(request["staged"], indent=2))
             if changed:
-                review = dict.fromkeys((*REVIEW, "client_storage"), False)
+                review = dict.fromkeys((*REVIEW, "workloads_healthy", "automatic"), False)
                 (root / (run["id"] + ".review.json")).write_text(json.dumps(review, indent=2))
             following = "standby" if changed else "done"
         else:
             following = {"standby": "handoff", "handoff": "verify", "verify": "finish", "finish": "done"}[phase]
         run["nodes"] = snapshot["nodes"]
-        if phase == "handoff":
-            run["clients"] = request["baseline"]
+        if phase == "standby":
+            run["clients"] = snapshot["clients"]
         if phase == "verify":
             run["verified_at"] = time.time()
         run.pop("busy", None)

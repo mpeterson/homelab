@@ -1,3 +1,4 @@
 ---
 nas_phase: inspect
 nas_approval: ""
+nas_mode: "--manual"

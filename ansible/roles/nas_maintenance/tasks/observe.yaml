@@ -5,7 +5,9 @@
       - /usr/bin/python3
       - -c
       - "{{ lookup('ansible.builtin.file', role_path ~ '/files/probe.py') }}"
-    stdin: "{{ {'initiators': _nas_config.initiators | default({})} | to_json }}"
+    stdin: >-
+      {{ dict(initiators=_nas_config.initiators | default({}),
+              check_release=_nas_step in ['released', 'eligible']) | to_json }}
   delegate_to: "{{ item }}"
   become: true
   loop: "{{ groups.nas_nodes }}"
@@ -18,7 +20,7 @@
     argv: ["{{ ansible_playbook_python }}", "{{ _nas_guard }}"]
     stdin: >-
       {{ dict(action='assess', hosts=dict(_nas_hosts.keys() | zip(_nas_probes.results | map(attribute='stdout') | map('from_json'))),
-              phase=nas_phase, step=_nas_step, run=_nas_run, config=_nas_config) | to_json }}
+              phase=_nas_phase | default(nas_phase), step=_nas_step, run=_nas_run, config=_nas_config) | to_json }}
   register: _nas_assessed
   changed_when: false
   check_mode: false

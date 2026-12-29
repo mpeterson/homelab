@@ -4,10 +4,16 @@
 it is not an update command. This workflow targets the two AlmaLinux 9 guests
 sharing the `nibbler` pool, not arbitrary Pacemaker clusters.
 
-**Production rollout blocked.** The [isolated rehearsal](https://github.com/mpeterson/homelab/issues/1202)
-found a client-visible iSCSI capacity change and a failed reverse ZFS stop
-followed by fencing. Do not approve production writes until these are resolved
-and recovery is demonstrated. Expect a pause during the approved handoff. SMB sessions may disconnect.
+**Use manual approval and a planned workload outage for the first cycle.**
+The [first rehearsal](https://github.com/mpeterson/homelab/issues/1202#issuecomment-8181303820)
+exposed a read-only 32 KiB placeholder during live iSCSI reconnection. Cleanly
+detach clients before moving service and keep them offline until every real
+LUN is mapped. This avoids depending on seamless recovery; it does not fix
+[live failover](https://github.com/mpeterson/homelab/issues/1208).
+In the lab, a kernel NFS export reference survived the final unmount.
+The ZFS agent's first export failed with a busy dataset and triggered fencing.
+Require a demonstrated safe release and recovery path before production
+handoff, not automatic failback.
 Have a second operator or independent console available. Never work on the
 active node, force an import, change pool features, restart NFSD on the active
 node or weaken fencing to make a check pass.
@@ -38,7 +44,7 @@ IQN. Obtain these from the node configuration, not by guessing from socket
 order. Update the map after reprovisioning a node. Keep all host-specific
 identifiers and the run journal out of Git.
 
-## Run one phase at a time
+## Inspect and prepare
 
 ```sh
 just ansible nas-update
@@ -62,7 +68,7 @@ target stack must match. No changes on either node ends the run.
 
 For a nonempty transaction, review the following evidence and set the
 corresponding fields in `<run-id>.review.json` to `true` **only after verifying
-each item**. Leave `client_storage` false until after `verify`.
+each item**. Leave `automatic` and `workloads_healthy` false for now.
 These are operator attestations; the playbook cannot establish
 them from a healthy service status. Refresh the evidence if the file is older
 than a day or conditions change.
@@ -76,36 +82,59 @@ than a day or conditions change.
 | `maintenance_window` | Confirm identities, client impact, recovery owner and stop conditions. Freeze competing maintenance, provisioning and changes to the resource set. Check pool errors, scrub/resilver, latency and service I/O. |
 | `incident_release_plan` | Confirm no active incident or an explicitly approved release procedure for the existing NFSD fault. Review the installed ZFS agent's forced import/export behavior and stop timeouts before allowing handoff. |
 
+## Manual approvals (default)
+
 Use each phase's **own** printed approval value, after obtaining approval
 for that specific operation. The value identifies the run; it is not a secret
-or authorization by itself. Do not chain the commands.
+or authorization by itself. Omit the last argument or pass `--manual`.
+Do not chain manual commands.
 
 1. `just ansible nas-update standby <standby-token>` rechecks both transactions,
    installs only on the empty persistent standby, verifies DKMS for both
    kernels and uses a one-shot boot. When packages change, a reboot is
    intentional even for userspace updates. Commit the default only after
-   the new boot, membership, standby isolation and peer service pass.
+   the new boot, membership, standby isolation and peer service pass. The
+   last serving sample records the client baseline **before** the outage.
 2. `just ansible nas-update handoff <handoff-token>` requires separate
-   approval. Check client readiness and quiesce writers as agreed. The
-   workflow captures current clients, makes the new peer eligible, verifies
-   placement has not changed, then places the old active in standby. It
-   checks the full resource set, pool GUID, VIP and exports. NFS runs outside
-   Pacemaker; ZFS generates the exports. A moved VIP is not sufficient.
+   approval. **Before invoking it**, record current replicas, placement and
+   application health. Suspend reconciliation, scheduled jobs and provisioning
+   that could bring clients back. Stop writers and other NAS consumers
+   gracefully, including non-Kubernetes SMB/NFS clients. Wait for normal CSI
+   unstage, unmount and logout. Never force unmounts, detach live devices or
+   disconnect clients to make the checks pass. If the existing NFSD fault
+   prevents clean release, stop and use the approved incident procedure.
+   Keep clients offline throughout the transition. The role checks both nodes
+   for NFS client records, LIO sessions and established NFS/iSCSI/SMB sockets
+   (including outside the Talos subnet), before and after making the peer
+   eligible and after transfer. These samples do not prevent new connections.
+   After approval and clean detach, the role flushes the owner's kernel NFS
+   export cache (`exportfs -f`) if populated. This is host-wide, not an
+   unexport or NFSD restart. All configured exports must stay unchanged
+   until transfer. Before and after eligibility, the kernel cache must be
+   empty and EL9 `fuser -vmM` must show only the mounts, not `knfsd` or
+   local processes, on every ZFS filesystem. A blocked NFSD thread stops
+   handoff even with an incident exception. Do not retry a failed pool stop.
+   Pacemaker moves service by putting the former active in standby.
+   The new owner must match the pool GUID, VIP, exports, resources and LUN
+   inventory captured before the outage. The role checks enabled LIO targets,
+   real LUN 0 block mappings, SCSI serials, zvol paths, GUIDs, sizes and
+   writable state. **Only after handoff succeeds**, resume clients on the
+   recorded nodes, then restart applications in dependency order.
 3. `just ansible nas-update verify` samples client recovery twice on the new
    active. Repeat if clients need more time. Never repeat the handoff just
-   to retry verification. Check SMB reconnects and application health. Confirm
-   NFS I/O and client-visible iSCSI identities, capacities, expected access mode
-   and data against the pre-handoff devices. Only then set `client_storage`
-   to `true` in the review file. A logged-in session exposed a read-only 32 KiB
-   placeholder instead of the 256 MiB lab LUN until a targeted client rescan.
-   Never rescan or write to a production device just to pass this check.
+   to retry verification. Confirm normal application reads, writes and SMB
+   access through existing health checks. Only then set `workloads_healthy`
+   to `true` in the review file. Server checks cannot see cached initiator
+   geometry or prove application I/O. Never rescan or write to a production
+   device just to pass this check.
 4. `just ansible nas-update finish <finish-token>` requires separate approval.
    It requires the review refreshed after `verify`, repeats the server-side
    client checks and updates only the former active. Leave it
    in standby. Confirm the final report, retain the private evidence and
-   arrange separately approved cleanup of that run's staged caches.
+   restore suspended reconciliation and jobs, and arrange separately approved
+   cleanup of that run's staged caches.
 
-The gate requires prior source IPs **per protocol**, not identical socket
+The gate requires the prior iSCSI target/initiator pairs and source IPs **per protocol**, not identical socket
 counts or a connection to both protocols from every node. Established VIP
 connections must match confirmed NFSv4 records or logged-in LIO dynamic
 initiators. Extra confirmed clients are fine. A missing peer, empty protocol,
@@ -114,6 +143,36 @@ idle client, trigger normal access and rerun verification. If workloads moved,
 reconcile the change explicitly with the operator and establish a new reviewed
 baseline; do not edit the old journal to manufacture a pass. A successful
 session is not proof of every application's I/O or lock recovery.
+
+## Automatic execution after one approval
+
+Do not use this mode for the first production update. It still requires
+`prepare stage`, transaction review, a maintenance window and **one explicit
+authorization for the entire run**. It is not an unattended schedule or a
+live-failover mode. No production workload controller is supplied.
+
+Before `prepare`, configure `nas_update.workload_controller` with the absolute
+path and SHA-256 of a trusted executable on the Ansible controller. Rehearse it
+with the intended clients. The role verifies the file before each invocation,
+passes two arguments (`action`, `run-id`) without a shell, and requires exit
+zero and a single JSON object on stdout, for example
+`{"action":"preflight","run":"<run-id>","ok":true}`. Keep private diagnostic
+logs locally. An action must finish within 900 seconds. A failed action stops
+the run; do not assume clients were stopped or resumed completely.
+
+| Action | Required behavior |
+| --- | --- |
+| `preflight` | Read-only: check readiness, access and the workload/volume baseline. |
+| `quiesce` | Save restore state by run ID, suspend reconciliation, gracefully stop consumers and wait for clean detach. |
+| `resume` | After verified transfer only, restore the same consumers and wait for mounts and workload readiness. Keep provisioning frozen. |
+| `verify` | Read-only, repeatable: require correct client devices and successful application I/O. Called during verification and again before the second update. |
+
+After reviewing the entire outage, set `automatic` to `true` alongside the
+six review fields and run `just ansible nas-update standby <standby-token> --automatic`.
+The controller advances through handoff, verify and finish without more
+prompts. It never sets `workloads_healthy` on your behalf. The same server,
+boot, ownership, transaction and fencing checks apply. Release the maintenance
+freeze after the final report. An interrupted write still requires recovery.
 
 ## Interruption and rollback
 
@@ -175,7 +234,8 @@ selected AlmaLinux kernel includes [ALSA-2025:20518](https://errata.almalinux.or
 or a superseding fix. The RPM floor alone is not proof. Only after approval
 of the incident release plan, `nas_update.callback_incident_boot` may name
 the affected active boot ID from inspection. It permits only the known
-`nfsd4_shutdown_callback` wait on that boot, never an arbitrary blocked thread.
+`nfsd4_shutdown_callback` wait on that boot during standby maintenance,
+never a handoff with a blocked owner or an arbitrary blocked thread.
 Remove this exception after the run. Confirm nas-02 is standby before starting
 and active at the end, with nas-01 in standby.
 

@@ -67,7 +67,7 @@ def clients(vip, sockets, infos, sessions, initiators):
     for line in sockets.splitlines():
         local, port = address(line.split()[2])
         peer, _ = address(line.split()[3])
-        if local == vip and ipaddress.ip_address(peer) in ipaddress.ip_network("10.3.0.0/24"):
+        if port in peers and local == vip and ipaddress.ip_address(peer) in ipaddress.ip_network("10.3.0.0/24"):
             peers[port].add(peer)
     confirmed = set()
     for info in infos:
@@ -80,6 +80,52 @@ def clients(vip, sockets, infos, sessions, initiators):
                 iscsi=sorted(ip for ip in peers[3260] if initiators.get(ip) in logged_in),
                 unconfirmed_nfs=sorted(peers[2049] - confirmed),
                 unconfirmed_iscsi=sorted(ip for ip in peers[3260] if initiators.get(ip) not in logged_in))
+
+
+def lun_inventory(resources, groups, volumes):
+    expected = {name for name, agent in resources.items() if agent == "ocf:heartbeat:iSCSILogicalUnit"}
+    targets = sum(agent == "ocf:heartbeat:iSCSITarget" for agent in resources.values())
+    require(len(groups) == targets == len(expected) > 0, "Incomplete LIO target set")
+    zvols = {name: (guid, int(size), ro) for name, guid, size, ro in
+             (line.split("\t") for line in volumes.splitlines())}
+    mappings = {}
+    serials = set()
+    for group in groups:
+        require(group.name == "tpgt_1" and (group / "enable").read_text().strip() == "1"
+                and (group / "attrib/demo_mode_write_protect").read_text().strip() == "0"
+                and (group / "attrib/generate_node_acls").read_text().strip() == "1"
+                and any((group / "np").iterdir()), "Inactive or protected LIO target")
+        lun = group / "lun/lun_0"
+        require(list((group / "lun").iterdir()) == [lun], "Expected exactly one real LUN 0 per target")
+        links = [link for link in lun.iterdir() if link.is_symlink()]
+        require(len(links) == 1, "LUN 0 must map to exactly one backstore")
+        back = links[0].resolve(strict=True)
+        require(back.parent.name.startswith("iblock_") and back.name in expected
+                and (back / "enable").read_text().strip() == "1", "Missing or unexpected LUN 0 backstore")
+        expected.remove(back.name)
+        device = Path((back / "udev_path").read_text().strip())
+        require(device.is_block_device() and device.is_relative_to("/dev/zvol/nibbler"), "Not a pool zvol")
+        guid, size, ro = zvols[str(device.relative_to("/dev/zvol"))]
+        block = Path("/sys/class/block") / device.resolve(strict=True).name
+        info = (back / "info").read_text()
+        number = device.stat().st_rdev
+        serial = (back / "wwn/vpd_unit_serial").read_text().partition(":")[2].strip()
+        require(serial and serial not in serials and ro == "off" and size > 0
+                and int((block / "size").read_text()) * 512 == size and (block / "ro").read_text().strip() == "0"
+                and f"Major: {os.major(number)} Minor: {os.minor(number)} " in info
+                and "readonly: 0" in info, "Check LUN serial, backing device, size and write access")
+        serials.add(serial)
+        mappings[group.parent.name] = (back.name, str(device), guid, size, serial,
+                                       (group / "attrib/authentication").read_text().strip())
+    return hashlib.sha256(json.dumps(mappings, sort_keys=True).encode()).hexdigest()
+
+
+def check_mounts():
+    filesystems = json.loads(read("findmnt", "-Jl", "-t", "zfs", "-o", "TARGET"))["filesystems"]
+    mounts = [fs["target"] for fs in filesystems]
+    # EL9 fuser writes one "kernel" per mount to stdout, plus any knfsd references or PIDs.
+    require(mounts and read("fuser", "-vmM", *mounts) == "kernel" * len(mounts),
+            "ZFS mount references remain; inspect fuser -vmM before handoff")
 
 
 def observe(config):
@@ -118,11 +164,24 @@ def observe(config):
     read("systemctl", "is-active", "nfs-server")
     if active:
         read("systemctl", "is-active", "smb")
-    sockets = read("ss", "-Hnt", "state", "established", "( sport = :2049 or sport = :3260 )")
-    sessions = [p.read_text() for p in Path("/sys/kernel/config/target/iscsi").glob("*/tpgt_*/dynamic_sessions")]
-    require(active or not (sockets or any(s.strip("\0\n") for s in sessions)), "Standby serving clients")
-    peers = clients(vip, sockets, [p.read_text() for p in Path("/proc/fs/nfsd/clients").glob("*/info")],
-                    sessions, config.get("initiators", {}))
+    sockets = read("ss", "-Hnt", "state", "established",
+                   "( sport = :2049 or sport = :3260 or sport = :445 or sport = :139 )")
+    groups = sorted(Path("/sys/kernel/config/target/iscsi").glob("*/tpgt_*"))
+    sessions = [(group / "dynamic_sessions").read_text() for group in groups]
+    records = [p.read_text() for p in Path("/proc/fs/nfsd/clients").glob("*/info")]
+    require(active or not (sockets or groups), "Standby serving clients or targets")
+    peers = clients(vip, sockets, records, sessions, config.get("initiators", {}))
+    peers["busy"] = bool(sockets or records or any(s.strip("\0\n") for s in sessions))
+    cache = Path("/proc/fs/nfsd/exports").read_text().splitlines()
+    require(cache and cache[0].startswith("# Version "), "Missing kernel NFS export view")
+    peers["cached_exports"] = any(line and not line.startswith("#") for line in cache)
+    if active and config.get("check_release"):
+        check_mounts()
+    peers["attachments"] = sorted(hashlib.sha256(f"{group.parent.name}:{iqn}".encode()).hexdigest()
+                                  for group, text in zip(groups, sessions)
+                                  for iqn in text.replace("\0", "\n").splitlines() if iqn)
+    luns = lun_inventory(view["resources"], groups, read("zfs", "list", "-Hpo", "name,guid,volsize,readonly",
+                                                       "-t", "volume")) if active else None
     threads = read("ps", "-C", "nfsd", "-o", "state=,wchan:48=").splitlines()
     require(len(threads) == int(Path("/proc/fs/nfsd/threads").read_text()) > 0, "Incomplete NFSD thread view")
     blocked = [s.split()[-1] for s in threads if s.strip().startswith("D")]
@@ -141,7 +200,7 @@ def observe(config):
     builds = read("dkms", "status", "-m", "zfs").splitlines()
     require(all(Path(f"/boot/{name}").is_file() for name in (f"vmlinuz-{default}", f"initramfs-{default}.img")),
             "Missing default boot files")
-    return dict(node=node, view=view, guid=guid, vip=vip, clients=peers, blocked=blocked,
+    return dict(node=node, view=view, guid=guid, vip=vip, clients=peers, luns=luns, blocked=blocked,
                 exports=hashlib.sha256("\n".join(sorted(exports)).encode()).hexdigest(),
                 kernel=kernel, default=default, boot=Path("/proc/sys/kernel/random/boot_id").read_text().strip(),
                 zfs=zfs, stack=stack, loaded=loaded, module=read("modinfo", "-k", kernel, "-F", "version", "zfs"),

@@ -83,11 +83,14 @@ just ansible dns
 
 `nas` is Samba-only. `nas-update` defaults to read-only inspection; see
 `ansible/roles/nas_maintenance/README.md`. Never infer storage ownership from
-the Pacemaker DC or inventory order. Update the explicit standby only, require
-separate handoff and second-node approvals, and confirm server-side NFS and
-iSCSI reconnections by source IP before touching the former active node.
-Require fresh client-visible storage review after `verify`: an iSCSI login
-does not prove LUN identity or capacity. Keep cross-name RPM replacements
+the Pacemaker DC or inventory order. Update the explicit standby only. Use
+manual phase approvals for the first production run. `--automatic` requires
+explicit whole-run approval and a pinned local workload controller. Both modes
+require a planned outage: capture clients before detach, check both nodes are
+quiet through handoff, release cached NFSD exports only after quiescence,
+verify idle ZFS mounts, compare all LUN mappings before resuming workloads and
+verify NFS/iSCSI source IPs, target/initiator pairs and application recovery
+before updating the former active. Keep cross-name RPM replacements
 explicit and backed by DNF Obsoletes metadata.
 Do not attach production SAS devices to the one-time rehearsal lab.
 

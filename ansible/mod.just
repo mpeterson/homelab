@@ -46,8 +46,8 @@ nas *args: (_require "ansible-playbook") _inventory
 
 [doc('Inspect or advance one approved HA NAS maintenance phase')]
 [positional-arguments]
-nas-update phase="inspect" approval="": (_require "ansible-playbook") _inventory
-    cd "{{ ansible_dir }}" && ansible-playbook -i "{{ inventory }}" playbooks/nas_maintenance.yaml -e "nas_phase=$1" -e "nas_approval=$2"
+nas-update phase="inspect" approval="" mode="--manual": (_require "ansible-playbook") _inventory
+    cd "{{ ansible_dir }}" && ansible-playbook -i "{{ inventory }}" playbooks/nas_maintenance.yaml -e "nas_phase=$1" -e "nas_approval=$2" -e "nas_mode=$3"
 
 [doc('Configure the Bind9 DNS servers')]
 dns *args: (_require "ansible-playbook") _inventory

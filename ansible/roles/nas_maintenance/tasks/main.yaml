@@ -8,14 +8,19 @@
       - (ansible_run_tags | default([]) | list | difference(['all'])) | length == 0
       - not (ansible_skip_tags | default([]))
       - nas_phase in ['inspect', 'prepare', 'standby', 'handoff', 'verify', 'finish']
+      - nas_mode == '--manual' or (nas_mode == '--automatic' and nas_phase == 'standby')
       - not ansible_check_mode or nas_phase == 'inspect'
-    fail_msg: Use the full SSH nas_nodes inventory without limits, tags or skipped tasks. Check mode supports inspect only.
+    fail_msg: >-
+      Use the full SSH nas_nodes inventory without limits, tags or skipped tasks.
+      Check mode supports inspect only. Use --manual or opt in to --automatic at standby only.
 
 - name: Map short cluster names to inventory hosts
   ansible.builtin.set_fact:
     _nas_hosts: "{{ dict(groups.nas_nodes | map('split', '.') | map('first') | zip(groups.nas_nodes)) }}"
     _nas_config: "{{ hostvars[groups.nas_nodes[0]].nas_update | default({}) }}"
     _nas_guard: "{{ role_path }}/files/guard.py"
+    _nas_automatic: "{{ nas_mode == '--automatic' }}"
+    _nas_approval: "{{ nas_approval }}"
     _nas_run: {}
     _nas_staged: {}
   no_log: true
@@ -28,6 +33,8 @@
       - nas_phase == 'inspect' or _nas_config.get('initiators', {}) | length > 0
       - nas_phase == 'inspect' or _nas_config.get('repos', []) | length > 0
       - nas_phase == 'inspect' or _nas_config.get('zfs_release', '') | length > 0
+      - not _nas_automatic or _nas_config.get('workload_controller', {}).get('path', '') is abs
+      - not _nas_automatic or _nas_config.get('workload_controller', {}).get('sha256', '') is match('^[a-f0-9]{64}$')
     fail_msg: Set identical nas_update group variables in the private NAS inventory.
 
 - name: Inspect both nodes without authorizing a change
@@ -41,6 +48,9 @@
     var: _nas_snapshot
   when: nas_phase == 'inspect'
 
-- name: Advance exactly one maintenance phase
+- name: Advance the approved phase or the explicitly authorized outage sequence
   ansible.builtin.include_tasks: phase.yaml
+  loop: "{{ ['standby', 'handoff', 'verify', 'finish'] if _nas_automatic else [nas_phase] }}"
+  loop_control:
+    loop_var: _nas_phase
   when: nas_phase != 'inspect'

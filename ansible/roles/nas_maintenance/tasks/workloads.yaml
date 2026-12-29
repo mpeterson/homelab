@@ -1,0 +1,33 @@
+---
+- name: Identify the local workload controller
+  ansible.builtin.stat:
+    path: "{{ _nas_config.workload_controller.path }}"
+    checksum_algorithm: sha256
+    follow: false
+  register: _nas_controller
+
+- name: Require a pinned executable for automatic workload management
+  ansible.builtin.assert:
+    that:
+      - _nas_controller.stat.isreg | default(false)
+      - _nas_controller.stat.executable
+      - _nas_controller.stat.checksum == _nas_config.workload_controller.sha256
+    fail_msg: Automatic maintenance requires the reviewed local workload controller.
+
+- name: "Run workload controller action: {{ _nas_action }}"
+  ansible.builtin.command:
+    argv: ["{{ _nas_config.workload_controller.path }}", "{{ _nas_action }}", "{{ _nas_run.id }}"]
+  register: _nas_workloads
+  changed_when: _nas_action in ['quiesce', 'resume']
+  timeout: 900
+  no_log: true
+
+- name: Require positive confirmation for this action and run
+  ansible.builtin.assert:
+    that:
+      - result.action == _nas_action
+      - result.run == _nas_run.id
+      - result.ok is true
+    fail_msg: The workload controller did not confirm the requested action for this maintenance run.
+  vars:
+    result: "{{ _nas_workloads.stdout | from_json }}"

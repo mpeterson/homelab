@@ -3,5 +3,6 @@
   ansible.builtin.command:
     argv: ["{{ ansible_playbook_python }}", "{{ _nas_guard }}"]
     stdin: >-
-      {{ dict(action='claim', phase=nas_phase, approval=nas_approval, config=_nas_config, run=_nas_run) | to_json }}
+      {{ dict(action='claim', phase=_nas_phase, approval=_nas_approval, automatic=_nas_automatic,
+              config=_nas_config, run=_nas_run) | to_json }}
   changed_when: false

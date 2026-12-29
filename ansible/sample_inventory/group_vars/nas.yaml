@@ -49,3 +49,7 @@ nas_samba_pcs_group: "group-nas"
 #     "10.3.0.34": "iqn.example:worker-one"
 #     "10.3.0.35": "iqn.example:worker-two"
 #   fallback_compatible: false
+#   # Required only for --automatic; pin a reviewed local executable before prepare.
+#   workload_controller:
+#     path: /absolute/path/to/workload-controller
+#     sha256: "<reviewed-sha256>"

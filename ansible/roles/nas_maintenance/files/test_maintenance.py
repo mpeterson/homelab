@@ -10,7 +10,7 @@ from unittest.mock import Mock, patch
 
 from guard import REVIEW, assess, connections, digest, journal, prepare_result
 from packages import local_standby, replacements
-from probe import clients, cluster
+from probe import check_mounts, clients, cluster, lun_inventory
 
 
 def sample():
@@ -19,10 +19,12 @@ def sample():
         hosts[name] = dict(
             node=name, view=dict(active="a", standby=["b"], members=["a", "b"], resources={}, policy="ignore",
                                  fence_devices="devices"),
-            guid="42" if name == "a" else None, vip="vip", exports="exports", blocked=[],
+            guid="42" if name == "a" else None, luns="mappings" if name == "a" else None,
+            vip="vip", exports="exports", blocked=[],
             kernel="old", default="old", boot=name, zfs="2.3.0-1.el9", built=True, loaded="2.3.0-1",
             module="2.3.0-1", stack={"zfs": "2.3.0-1.el9"}, free_mib={}, clients=dict(nfs=["10.3.0.34"], iscsi=["10.3.0.35"],
-                                                       unconfirmed_nfs=[], unconfirmed_iscsi=[]))
+                                                       unconfirmed_nfs=[], unconfirmed_iscsi=[],
+                                                       busy=name == "a", cached_exports=False, attachments=["target:client"]))
     return dict(hosts=hosts, phase="prepare", step="initial", run={}, config={})
 
 
@@ -45,7 +47,7 @@ class MaintenanceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "pruning"):
             replacements(query, [new], [old], ["installonlypkg(kernel)"], approved)
 
-    def test_finish_needs_fresh_storage_review_even_with_reconnected_sessions(self):
+    def test_finish_requires_fresh_manual_confirmation_or_explicit_automatic_approval(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             snapshot = assess(sample())
@@ -53,18 +55,20 @@ class MaintenanceTests(unittest.TestCase):
             (root / "current.json").write_text(json.dumps(run))
             review = root / "lab.review.json"
             evidence = dict.fromkeys(REVIEW, True)
-            review.write_text(json.dumps(dict(evidence, client_storage=True)))
+            review.write_text(json.dumps(dict(evidence, workloads_healthy=True)))
             now = int(time.time())
             os.utime(review, (now - 2, now - 2))
             with patch("guard.time.time", return_value=now - 1):
                 run = journal(root, dict(action="end", phase="verify", run=run, snapshot=snapshot))
             claim = dict(action="claim", phase="finish", approval=run["approval"], config={}, run=run)
-            with self.assertRaisesRegex(ValueError, "client-visible"):
+            with self.assertRaisesRegex(ValueError, "application recovery"):
                 journal(root, claim)
             review.write_text(json.dumps(evidence))
-            with self.assertRaisesRegex(ValueError, "client-visible"):
+            with self.assertRaisesRegex(ValueError, "application recovery"):
                 journal(root, claim)
-            review.write_text(json.dumps(dict(evidence, client_storage=True)))
+            with self.assertRaisesRegex(ValueError, "Automatic execution"):
+                journal(root, dict(claim, automatic=True))
+            review.write_text(json.dumps(dict(evidence, workloads_healthy=True)))
             journal(root, claim)
 
     def test_connections_require_both_protocol_evidence_and_vip(self):
@@ -77,6 +81,7 @@ class MaintenanceTests(unittest.TestCase):
                         ["iqn.other\n\0iqn.worker\n\0"], {"10.3.0.35": "iqn.worker"})
         self.assertEqual(peers["nfs"], ["10.3.0.34"])
         self.assertEqual(peers["iscsi"], ["10.3.0.35"])
+        peers["attachments"] = ["target:client"]
         connections(dict(peers, nfs=peers["nfs"] + ["10.3.0.36"]), peers)
         with self.assertRaisesRegex(ValueError, "Awaiting iscsi"):
             connections(dict(peers, iscsi=["10.3.0.34"]), peers)
@@ -84,6 +89,80 @@ class MaintenanceTests(unittest.TestCase):
             connections(clients("10.3.0.9", sockets, [], [], {}), peers)
         with self.assertRaisesRegex(ValueError, "No confirmed"):
             connections(peers, dict(peers, nfs=[]))
+        with self.assertRaisesRegex(ValueError, "attachments"):
+            connections(dict(peers, attachments=["other:client"]), peers)
+
+    def test_quiesced_handoff_keeps_baseline_and_rejects_mapping_drift(self):
+        req = sample()
+        req["run"] = dict(assess(req), config=digest({}))
+        req["phase"] = "handoff"
+        owner, peer = req["hosts"].values()
+        with self.assertRaisesRegex(ValueError, "Keep workloads stopped"):
+            assess(req)
+        for host in (owner, peer):
+            host["clients"] = dict(nfs=[], iscsi=[], attachments=[], busy=False, cached_exports=False)
+        owner["clients"]["cached_exports"] = True
+        assess(req)
+        req["step"] = "released"
+        with self.assertRaisesRegex(ValueError, "Kernel NFS exports"):
+            assess(req)
+        owner["clients"]["cached_exports"] = False
+        assess(req)
+        req["step"] = "eligible"
+        for host in (owner, peer):
+            host["view"]["standby"] = []
+        owner["clients"]["cached_exports"] = True
+        with self.assertRaisesRegex(ValueError, "Kernel NFS exports"):
+            assess(req)
+        owner["clients"]["cached_exports"] = False
+        peer["clients"]["busy"] = True
+        with self.assertRaisesRegex(ValueError, "Keep workloads stopped"):
+            assess(req)
+        peer["clients"]["busy"] = False
+        req["step"] = "transferred"
+        for host in (owner, peer):
+            host["view"].update(active="b", standby=["a"])
+        owner.update(guid=None, luns=None)
+        peer.update(guid="42", luns="wrong")
+        with self.assertRaisesRegex(ValueError, "LUN mappings"):
+            assess(req)
+        peer["luns"] = "mappings"
+        self.assertEqual(assess(req)["active"], "b")
+        self.assertEqual(req["run"]["clients"]["attachments"], ["target:client"])
+
+    def test_incident_exception_cannot_release_a_blocked_owner(self):
+        req = sample()
+        req["config"]["callback_incident_boot"] = "a"
+        req["hosts"]["a"]["blocked"] = ["nfsd4_shutdown_callback"]
+        req["run"] = dict(assess(req), config=digest(req["config"]))
+        req.update(phase="handoff", step="quiesced")
+        req["hosts"]["a"]["clients"]["busy"] = False
+        with self.assertRaisesRegex(ValueError, "Resolve the NFSD incident"):
+            assess(req)
+
+    def test_release_rejects_knfsd_and_local_holders(self):
+        mounts = json.dumps({"filesystems": [{"target": "/pool"}, {"target": "/pool/test"}]})
+        with patch("probe.read", side_effect=[mounts, "kernelkernel"]):
+            check_mounts()
+        for holders in ("kernelkernelkernel", "kernelkernel 129", "kernel"):
+            with patch("probe.read", side_effect=[mounts, holders]), self.assertRaisesRegex(ValueError, "references"):
+                check_mounts()
+
+    def test_enabled_target_without_a_real_lun_is_not_ready(self):
+        resources = {"target": "ocf:heartbeat:iSCSITarget", "disk": "ocf:heartbeat:iSCSILogicalUnit"}
+        with tempfile.TemporaryDirectory() as folder:
+            group = Path(folder) / "target/tpgt_1"
+            for directory in ("attrib", "np", "lun"):
+                (group / directory).mkdir(parents=True)
+            (group / "np/0.0.0.0:3260").mkdir()
+            (group / "enable").write_text("1")
+            (group / "attrib/generate_node_acls").write_text("1")
+            (group / "attrib/demo_mode_write_protect").write_text("0")
+            with self.assertRaisesRegex(ValueError, "real LUN 0"):
+                lun_inventory(resources, [group], "")
+            (group / "lun/lun_0").mkdir()
+            with self.assertRaisesRegex(ValueError, "one backstore"):
+                lun_inventory(resources, [group], "")
 
     def test_disagreement_or_second_import_blocks(self):
         request = sample()
@@ -141,8 +220,8 @@ class MaintenanceTests(unittest.TestCase):
         req.update(phase="finish", step="before_update")
         for h in req["hosts"].values():
             h["view"].update(active="b", standby=["a"])
-        req["hosts"]["a"]["guid"] = None
-        req["hosts"]["b"].update(guid="42", kernel="new.x86_64", default="new.x86_64")
+        req["hosts"]["a"].update(guid=None, luns=None)
+        req["hosts"]["b"].update(guid="42", luns="mappings", kernel="new.x86_64", default="new.x86_64")
         req["hosts"]["b"]["clients"]["nfs"] = ["10.3.0.35"]
         with self.assertRaisesRegex(ValueError, "Awaiting nfs"):
             assess(req)
@@ -180,7 +259,12 @@ class MaintenanceTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Review"):
                 journal(root, claim)
             review = root / (run["id"] + ".review.json")
-            review.write_text(json.dumps(dict.fromkeys(json.loads(review.read_text()), True)))
+            evidence = dict.fromkeys(REVIEW, True)
+            review.write_text(json.dumps(evidence))
+            with self.assertRaisesRegex(ValueError, "Automatic execution"):
+                journal(root, dict(claim, action="begin", automatic=True))
+            review.write_text(json.dumps(dict(evidence, automatic=True)))
+            self.assertEqual(journal(root, dict(claim, action="begin", automatic=True)), run)
             with patch("guard.time.time", return_value=review.stat().st_mtime + 86401):
                 with self.assertRaisesRegex(ValueError, "Refresh"):
                     journal(root, claim)
