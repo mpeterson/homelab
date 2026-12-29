@@ -77,8 +77,16 @@ set `ANSIBLE_INVENTORY` to use another file or directory.
 just ansible install
 just ansible inventory
 just ansible nas
+just ansible nas-update
 just ansible dns
 ```
+
+`nas` is Samba-only. `nas-update` defaults to read-only inspection; see
+`ansible/roles/nas_maintenance/README.md`. Never infer storage ownership from
+the Pacemaker DC or inventory order. Update the explicit standby only, require
+separate handoff and second-node approvals, and confirm server-side NFS and
+iSCSI reconnections by source IP before touching the former active node.
+Do not attach production SAS devices to the one-time rehearsal lab.
 
 For existing PVE nginx nodes, use `just ansible playbook proxmox_pve/setup.yaml --tags pve_nginx_cert --limit <host>`
 to deploy only the daily certificate checker. PVE owns renewal. The checker
@@ -143,7 +151,8 @@ GPU workers `talos-01` and `talos-02` use NVIDIA Quadro P2000 (Pascal). They req
 
 ### Ansible
 
-`ansible/` handles Proxmox VM provisioning and DNS (bind9 submodule). Not used for in-cluster config.
+`ansible/` handles Proxmox VM provisioning, NAS maintenance, Samba and DNS
+(bind9 submodule). Not used for in-cluster config.
 
 ## Conventions
 

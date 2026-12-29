@@ -1,0 +1,42 @@
+---
+- name: Check the former active node's pending transaction before releasing service
+  ansible.builtin.include_tasks: packages.yaml
+  vars:
+    _nas_node: "{{ _nas_run.active }}"
+    _nas_operation: check
+
+- name: Refresh the pre-transfer client baseline
+  ansible.builtin.include_tasks: observe.yaml
+  vars:
+    _nas_step: baseline
+
+- name: Save required protocol peers
+  ansible.builtin.set_fact:
+    _nas_baseline: "{{ _nas_snapshot.clients }}"
+
+- name: Claim the service handoff
+  ansible.builtin.include_tasks: claim.yaml
+
+- name: Make the updated standby eligible under existing constraints
+  ansible.builtin.command:
+    argv: [pcs, node, unstandby, "{{ _nas_run.standby }}", "--wait=120"]
+  delegate_to: "{{ _nas_hosts[_nas_run.active] }}"
+  become: true
+  changed_when: true
+
+- name: Stop if eligibility unexpectedly changed placement
+  ansible.builtin.include_tasks: observe.yaml
+  vars:
+    _nas_step: eligible
+
+- name: Place the original active in persistent standby and wait for Pacemaker
+  ansible.builtin.command:
+    argv: [pcs, node, standby, "{{ _nas_run.active }}", "--wait=600"]
+  delegate_to: "{{ _nas_hosts[_nas_run.active] }}"
+  become: true
+  changed_when: true
+
+- name: Confirm exclusive placement before waiting for client recovery
+  ansible.builtin.include_tasks: observe.yaml
+  vars:
+    _nas_step: transferred

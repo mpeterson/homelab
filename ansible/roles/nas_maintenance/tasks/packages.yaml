@@ -1,0 +1,25 @@
+---
+- name: "NAS {{ _nas_operation }} on {{ _nas_node }}"
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/python3
+      - -c
+      - "{{ lookup('ansible.builtin.file', role_path ~ '/files/packages.py') }}"
+    stdin: >-
+      {{ dict(operation=_nas_operation, node=_nas_node, active=_nas_snapshot.active, run=_nas_run.id,
+              config=dict(repos=_nas_config.repos, zfs_release=_nas_config.zfs_release),
+              old=old.kernel, old_zfs=old.zfs, digest=_nas_run.digests[_nas_node] | default(''),
+              kernel=old.kernel if _nas_operation == 'fallback' else (_nas_run.targets['kernel-core'] | default('')) ~ '.x86_64',
+              zfs=_nas_run.targets.zfs | default('')) | to_json }}
+  vars:
+    old: "{{ _nas_run.nodes[_nas_node] }}"
+  delegate_to: "{{ _nas_hosts[_nas_node] }}"
+  become: true
+  register: _nas_package
+  changed_when: _nas_operation != 'check'
+  timeout: 3600
+
+- name: Collect the transaction for review
+  ansible.builtin.set_fact:
+    _nas_staged: "{{ _nas_staged | combine({_nas_node: _nas_package.stdout | from_json}) }}"
+  when: _nas_operation == 'prepare'

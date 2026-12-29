@@ -36,3 +36,12 @@ nas_samba_users:
 # PCS integration
 nas_samba_pcs_enabled: true
 nas_samba_pcs_group: "group-nas"
+
+# Shared maintenance policy. Set actual initiator IQNs in private inventory only.
+# nas_update:
+#   repos: [baseos, appstream, extras, highavailability, epel, zfs, zfs-testing]
+#   zfs_release: "2.3.10-1.el9"
+#   initiators:
+#     "10.3.0.34": "iqn.example:worker-one"
+#     "10.3.0.35": "iqn.example:worker-two"
+#   fallback_compatible: false

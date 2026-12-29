@@ -1,0 +1,81 @@
+---
+- name: Check approval and load the next phase on the controller
+  ansible.builtin.command:
+    argv: ["{{ ansible_playbook_python }}", "{{ _nas_guard }}"]
+    stdin: >-
+      {{ dict(action='begin', phase=nas_phase, approval=nas_approval,
+              config=_nas_config, snapshot=_nas_snapshot | default({})) | to_json }}
+  register: _nas_claim
+  changed_when: false
+
+- name: Load the private run record
+  ansible.builtin.set_fact:
+    _nas_run: "{{ _nas_claim.stdout | from_json }}"
+
+- name: Refresh both views after claiming the phase
+  ansible.builtin.include_tasks: observe.yaml
+  vars:
+    _nas_step: initial
+
+- name: Stage a signed transaction on each host
+  ansible.builtin.include_tasks: packages.yaml
+  vars:
+    _nas_operation: prepare
+    _nas_node: "{{ _nas_member }}"
+  loop: "{{ _nas_hosts.keys() | list }}"
+  loop_control:
+    loop_var: _nas_member
+  when: nas_phase == 'prepare'
+
+- name: Revalidate both staged transactions before the first change
+  ansible.builtin.include_tasks: packages.yaml
+  vars:
+    _nas_operation: check
+    _nas_node: "{{ _nas_member }}"
+  loop: "{{ _nas_hosts.keys() | list }}"
+  loop_control:
+    loop_var: _nas_member
+  when: nas_phase == 'standby'
+
+- name: Transfer the complete service to the updated peer
+  ansible.builtin.include_tasks: handoff.yaml
+  when: nas_phase == 'handoff'
+
+- name: Require repeated fresh client evidence after handoff
+  when: nas_phase in ['verify', 'finish']
+  block:
+    - name: Separate the two observation samples
+      ansible.builtin.pause:
+        seconds: 15
+    - name: Recheck previously active source IPs by protocol
+      ansible.builtin.include_tasks: observe.yaml
+      vars:
+        _nas_step: verified
+
+- name: Update only the verified non-serving host
+  ansible.builtin.include_tasks: update.yaml
+  vars:
+    _nas_node: "{{ _nas_run.standby if nas_phase == 'standby' else _nas_run.active }}"
+  when: nas_phase in ['standby', 'finish']
+
+- name: Persist successful phase and next approval
+  ansible.builtin.command:
+    argv: ["{{ ansible_playbook_python }}", "{{ _nas_guard }}"]
+    stdin: >-
+      {{ dict(action='end', phase=nas_phase, run=_nas_run, snapshot=_nas_snapshot,
+              staged=_nas_staged, baseline=_nas_baseline | default({})) | to_json }}
+  register: _nas_result
+  changed_when: false
+
+- name: Report the next phase and private review file
+  ansible.builtin.debug:
+    msg:
+      next_phase: "{{ result.next }}"
+      approval: "{{ result.approval }}"
+      transactions: "~/.local/state/homelab/nas-update/{{ result.id }}.packages.json"
+      review: "~/.local/state/homelab/nas-update/{{ result.id }}.review.json"
+      active: "{{ _nas_snapshot.active }}"
+      standby: "{{ _nas_snapshot.standby }}"
+      clients: "{{ _nas_snapshot.clients }}"
+  vars:
+    result: "{{ _nas_result.stdout | from_json }}"

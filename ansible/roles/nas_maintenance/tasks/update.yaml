@@ -1,0 +1,72 @@
+---
+- name: Check current standby ownership before the package transaction
+  ansible.builtin.include_tasks: observe.yaml
+  vars:
+    _nas_step: before_update
+
+- name: Claim the node update
+  ansible.builtin.include_tasks: claim.yaml
+
+- name: Apply the reviewed local package set
+  ansible.builtin.include_tasks: packages.yaml
+  vars:
+    _nas_operation: apply
+
+- name: Remember whether this host actually installed packages
+  ansible.builtin.set_fact:
+    _nas_boot_required: "{{ (_nas_package.stdout | from_json).changed }}"
+
+- name: Boot and validate the updated standby
+  when: _nas_boot_required
+  block:
+    - name: Check the unchanged owner and retained fallback
+      ansible.builtin.include_tasks: observe.yaml
+      vars:
+        _nas_step: installed
+    - name: Select candidate for one boot
+      ansible.builtin.include_tasks: packages.yaml
+      vars:
+        _nas_operation: arm
+    - name: Reboot only the empty standby
+      ansible.builtin.reboot:
+        reboot_timeout: 600
+        test_command: pcs status wait 30
+      become: true
+      delegate_to: "{{ _nas_hosts[_nas_node] }}"
+    - name: Validate the booted stack and peer service
+      block:
+        - name: Require the correct kernel and loaded module
+          ansible.builtin.include_tasks: observe.yaml
+          vars:
+            _nas_step: candidate
+      rescue:
+        - name: Reprove ownership and compatibility before a single recovery attempt
+          ansible.builtin.include_tasks: observe.yaml
+          vars:
+            _nas_step: fallback
+        - name: Select the preserved compatible kernel
+          ansible.builtin.include_tasks: packages.yaml
+          vars:
+            _nas_operation: fallback
+        - name: Return the standby to the fallback boot
+          ansible.builtin.reboot:
+            reboot_timeout: 600
+            test_command: pcs status wait 30
+          become: true
+          delegate_to: "{{ _nas_hosts[_nas_node] }}"
+        - name: Verify recovered standby isolation
+          ansible.builtin.include_tasks: observe.yaml
+          vars:
+            _nas_step: recovered
+        - name: Stop the run after recovery
+          ansible.builtin.fail:
+            msg: Candidate failed. Standby returned to fallback; review the interrupted run before any further action.
+    - name: Persist the verified kernel default
+      ansible.builtin.include_tasks: packages.yaml
+      vars:
+        _nas_operation: commit
+
+- name: Verify final default, placement and peer service
+  ansible.builtin.include_tasks: observe.yaml
+  vars:
+    _nas_step: updated

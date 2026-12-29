@@ -1,0 +1,45 @@
+---
+- name: Require the complete pair and one explicit phase
+  ansible.builtin.assert:
+    that:
+      - groups.get('nas_nodes', []) | length == 2
+      - ansible_limit is not defined
+      - (ansible_run_tags | default([]) | list | difference(['all'])) | length == 0
+      - not (ansible_skip_tags | default([]))
+      - nas_phase in ['inspect', 'prepare', 'standby', 'handoff', 'verify', 'finish']
+      - not ansible_check_mode or nas_phase == 'inspect'
+    fail_msg: Use the full nas_nodes inventory without limits, tags or skipped tasks. Check mode supports inspect only.
+
+- name: Map short cluster names to inventory hosts
+  ansible.builtin.set_fact:
+    _nas_hosts: "{{ dict(groups.nas_nodes | map('split', '.') | map('first') | zip(groups.nas_nodes)) }}"
+    _nas_config: "{{ hostvars[groups.nas_nodes[0]].nas_update | default({}) }}"
+    _nas_guard: "{{ role_path }}/files/guard.py"
+    _nas_run: {}
+    _nas_staged: {}
+  no_log: true
+
+- name: Require shared NAS policy and distinct host identities
+  ansible.builtin.assert:
+    that:
+      - _nas_hosts | length == 2
+      - _nas_config == hostvars[groups.nas_nodes[1]].nas_update | default({})
+      - nas_phase == 'inspect' or _nas_config.get('initiators', {}) | length > 0
+      - nas_phase == 'inspect' or _nas_config.get('repos', []) | length > 0
+      - nas_phase == 'inspect' or _nas_config.get('zfs_release', '') | length > 0
+    fail_msg: Set identical nas_update group variables in the private NAS inventory.
+
+- name: Inspect both nodes without authorizing a change
+  ansible.builtin.include_tasks: observe.yaml
+  vars:
+    _nas_step: initial
+  when: nas_phase in ['inspect', 'prepare']
+
+- name: Show NAS observations
+  ansible.builtin.debug:
+    var: _nas_snapshot
+  when: nas_phase == 'inspect'
+
+- name: Advance exactly one maintenance phase
+  ansible.builtin.include_tasks: phase.yaml
+  when: nas_phase != 'inspect'
