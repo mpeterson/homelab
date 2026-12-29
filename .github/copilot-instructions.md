@@ -178,6 +178,11 @@ When adding a new app, follow an existing app in the same tier as a template. Lo
   `config/settings.yml`. It does not delete unused quality profiles.
   Its UI uses `recyclarr.lan.peterson.com.ar` on the internal Gateway with
   local sign-in; keep the generated password SOPS-encrypted and file-mounted.
+  Keep quality profiles linked to TRaSH by `trash_id` and optional custom formats
+  assigned directly by profile `trash_id`, not group `select` references.
+  Recyclarr v9 has no official include-template provider. Preserve automatic
+  guide-default formats and block DV without HDR fallback in all four profiles;
+  DV with HDR10 fallback remains allowed.
 - qBittorrent and SABnzbd mount incomplete downloads from the sibling
   `/nibbler/media/incomplete-downloads/` export, not through the library.
   Preserve client paths and separate completed mounts under `/nibbler/media/library/`.
