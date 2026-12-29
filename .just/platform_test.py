@@ -3,6 +3,7 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 
 from platform_check import DRIVER, TOOLKIT, check_gpu, check_matrix, check_path, fetch, relevant
+from platform_gpu import COMPONENTS, GPU_DIR, check_support, review_changes
 
 
 class PlatformTests(unittest.TestCase):
@@ -16,6 +17,7 @@ class PlatformTests(unittest.TestCase):
                    side_effect=lambda cmd, **kwargs: changes.get(cmd[-1], "")):
             self.assertFalse(relevant("base"))
             for path, line in [
+                (GPU_DIR, "+    version: v26.7.3"),
                 (".mise.toml", '+"aqua:kubernetes/kubectl" = "1.35.12"'),
                 ("talos/talconfig.yaml", "-talosVersion: v1.14.4"),
                 ("talos/talconfig.yaml", "-          - siderolabs/nonfree-kmod-nvidia-lts"),
@@ -23,6 +25,45 @@ class PlatformTests(unittest.TestCase):
             ]:
                 with patch.dict(changes, {path: line}):
                     self.assertTrue(relevant("base"))
+
+    def test_operator_support_uses_exact_release_and_shared_cells(self):
+        components = "".join(
+            f'<tr><td>{name}</td><td colspan="2">v1.2.3</td></tr>'
+            for name in COMPONENTS.values()
+        )
+        html = f"""
+        <table><tr><th>Component</th><th>GPU Operator Version</th></tr>
+        <tr><th>v26.7.2</th><th>v26.7.3</th></tr>
+        <tr><td>NVIDIA GPU Driver</td><td>595.91.07</td><td>580.196.07</td></tr>
+        {components}</table>
+        <table><tr><th>Product</th><th>Architecture</th></tr>
+        <tr><td>P4</td><td>Pascal</td></tr></table>
+        <table><tr><th>Operating System</th><th>Kubernetes</th></tr>
+        <tr><td>Linux</td><td>1.33—1.37</td></tr></table>
+        """
+        spec = {key: {"version": "1.2.3"} for key in COMPONENTS}
+        check_support(html, "v26.7.3", "v1.35.12", "580.196.07", spec)
+        with self.assertRaisesRegex(ValueError, "driver"):
+            check_support(html, "v26.7.2", "v1.35.12", "580.196.07", spec)
+        with self.assertRaisesRegex(ValueError, "Kubernetes"):
+            check_support(html, "v26.7.3", "v1.38.0", "580.196.07", spec)
+        with self.assertRaisesRegex(ValueError, "Pascal"):
+            check_support(html.replace("Pascal", "Volta"), "v26.7.3", "v1.35.12", "580.196.07", spec)
+        spec["gfd"]["version"] = "1.2.4"
+        with self.assertRaisesRegex(ValueError, "Feature Discovery"):
+            check_support(html, "v26.7.3", "v1.35.12", "580.196.07", spec)
+
+    def test_review_flags_permissions_and_removed_crds_not_chart_labels(self):
+        before = {
+            ("ClusterRole", "gpu"): {"rules": []},
+            ("CustomResourceDefinition", "policy"): {"spec": {}},
+            ("Role", "reader"): {"metadata": {"labels": {"version": "old"}}, "rules": []},
+        }
+        after = {
+            ("ClusterRole", "gpu"): {"rules": [{"verbs": ["create"]}]},
+            ("Role", "reader"): {"metadata": {"labels": {"version": "new"}}, "rules": []},
+        }
+        self.assertEqual(review_changes(before, after), ["ClusterRole/gpu", "CustomResourceDefinition/policy"])
 
     @patch("platform_check.time.sleep")
     @patch("platform_check.urlopen")

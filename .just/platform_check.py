@@ -1,10 +1,13 @@
 import json
+import os
 import re
 import subprocess
 import sys
 import time
 from urllib.error import HTTPError, URLError
 from urllib.request import urlopen
+
+from platform_gpu import GPU_DIR, check_operator
 
 
 DRIVER = "siderolabs/nonfree-kmod-nvidia-lts"
@@ -31,7 +34,9 @@ def relevant(base):
         "kubernetes/infra/tuppr/upgrades/kubernetes.yaml": r"^\s*version:",
         "renovate.json5": r"allowedVersions:.*\{\{major\}\}|siderolabs/kubelet|kubernetes/kubectl",
         ".just/platform_check.py": ".",
+        ".just/platform_gpu.py": ".",
         ".just/platform_test.py": ".",
+        GPU_DIR: ".",
     }
     for path, pattern in patterns.items():
         diff = subprocess.check_output(
@@ -98,6 +103,7 @@ def check_gpu(config, extensions):
     if builds[0] != builds[1] or not re.fullmatch(r"580\.\d+\.\d+", builds[0]):
         raise ValueError(f"Expected matching R580 driver and toolkit, got {builds}")
     print(f"NVIDIA driver and toolkit: {builds[0]}")
+    return builds[0]
 
 
 def main():
@@ -116,7 +122,9 @@ def main():
     check_matrix(matrix, talos, kubernetes, limits[0])
     print(f"Talos {talos} supports Kubernetes {kubernetes}")
     extensions = fetch(f"https://factory.talos.dev/version/{target['talosVersion']}/extensions/official")
-    check_gpu(target, json.loads(extensions))
+    driver = check_gpu(target, json.loads(extensions))
+    check_operator(os.environ.get("PLATFORM_BASE", "origin/main"), base["kubernetesVersion"],
+                   target["kubernetesVersion"], driver, fetch)
 
 
 if __name__ == "__main__":

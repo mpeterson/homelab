@@ -27,7 +27,7 @@ compatibility: pins
     #!/usr/bin/env bash
     set -euo pipefail
     cd "{{ repo_root }}"
-    git show "${PLATFORM_BASE:-origin/main}:talos/talconfig.yaml" | yq -o=json '.' - | python3 .just/platform_check.py
+    git show "${PLATFORM_BASE:-origin/main}:talos/talconfig.yaml" | yq -o=json '.' - | python3 -B .just/platform_check.py
 
 [private]
 pins:

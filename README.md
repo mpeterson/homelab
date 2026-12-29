@@ -50,7 +50,11 @@ lists outstanding updates, including PRs with stale labels.
   When a Talos minor changes the supported range, update the first Kubernetes
   `allowedVersions` bound in `renovate.json5` to exclude the first unsupported minor.
   Keep the dynamic second bound and review each rollout separately.
-- CI runs the online checks for platform pin, GPU schematic and compatibility rule changes.
+- CI runs the online checks for platform pin, GPU schematic, GPU Operator and compatibility rule changes.
+  It compares rendered components and the Factory driver with the exact release in
+  [NVIDIA's matrix](https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/platform-support.html),
+  checks the Kubernetes range and Pascal listing, and flags CRD and RBAC changes.
+  These checks do not certify Talos or the Quadro P2000. Verify GPU workloads after rollout.
   On same-repository PRs with write permission it updates one **Platform compatibility**
   comment with the verdict and revision. Forks get the check without a comment.
 - `just validate probe` runs the pinned BusyBox image with Docker and a temporary filesystem, not live iSCSI storage.

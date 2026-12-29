@@ -44,6 +44,7 @@ jobs:
             kubernetes/bootstrap/mod.just
             kubernetes/infra/cilium/kustomization.yaml
             kubernetes/infra/gateway-api/kustomization.yaml
+            kubernetes/infra/nvidia-device-plugin/**
             kubernetes/infra/tuppr/upgrades/*.yaml
             .just/validate.just
             .just/platform*.py
@@ -77,7 +78,7 @@ jobs:
           relevant=$(python3 .just/platform_check.py --relevant "$PLATFORM_BASE")
           echo "relevant=$relevant" >> "$GITHUB_OUTPUT"
 
-      - name: Verify Talos and Kubernetes compatibility
+      - name: Verify Talos, Kubernetes and GPU Operator compatibility
         id: compatibility
         if: steps.scope.outputs.relevant == 'true' || github.event_name == 'workflow_dispatch'
         run: |
@@ -125,7 +126,7 @@ jobs:
           [[ "$current" == "$HEAD_SHA" ]] || exit 0
           marker='<!-- platform-compatibility -->'
           verdict='Blocked: compatibility not verified'
-          if [[ "$VERDICT" == success ]]; then verdict='Compatible — manual review required'; fi
+          if [[ "$VERDICT" == success ]]; then verdict='Static checks passed — manual review required'; fi
           {
             echo "$marker"
             echo "### Platform compatibility: $verdict"
