@@ -86,6 +86,9 @@ just ansible dns
 the Pacemaker DC or inventory order. Update the explicit standby only, require
 separate handoff and second-node approvals, and confirm server-side NFS and
 iSCSI reconnections by source IP before touching the former active node.
+Require fresh client-visible storage review after `verify`: an iSCSI login
+does not prove LUN identity or capacity. Keep cross-name RPM replacements
+explicit and backed by DNF Obsoletes metadata.
 Do not attach production SAS devices to the one-time rehearsal lab.
 
 For existing PVE nginx nodes, use `just ansible playbook proxmox_pve/setup.yaml --tags pve_nginx_cert --limit <host>`

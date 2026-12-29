@@ -4,8 +4,10 @@
 it is not an update command. This workflow targets the two AlmaLinux 9 guests
 sharing the `nibbler` pool, not arbitrary Pacemaker clusters.
 
-**Do not use the write phases in production until the one-time rehearsal below
-passes.** Expect a pause during the approved handoff. SMB sessions may disconnect.
+**Production rollout blocked.** The [isolated rehearsal](https://github.com/mpeterson/homelab/issues/1202)
+found a client-visible iSCSI capacity change and a failed reverse ZFS stop
+followed by fencing. Do not approve production writes until these are resolved
+and recovery is demonstrated. Expect a pause during the approved handoff. SMB sessions may disconnect.
 Have a second operator or independent console available. Never work on the
 active node, force an import, change pool features, restart NFSD on the active
 node or weaken fencing to make a check pass.
@@ -15,7 +17,8 @@ node or weaken fencing to make a check pass.
 Use one designated controller account, the repository's mise tools and the
 private `ANSIBLE_INVENTORY`. The two `nas_nodes` inventory names must start
 with the corresponding short cluster names (for example `nas-01.example.org`).
-Use the normal SSH admin user with sudo. Do not use host limits, tags,
+Use SSH for both NAS hosts with the normal admin user and sudo. Only the
+controller uses a local connection. Do not use host limits, tags,
 `--start-at-task`, multiple controllers, or simultaneous manual maintenance.
 The controller journal is a local interlock, not a distributed cluster lock.
 
@@ -24,6 +27,12 @@ Copy the commented `nas_update` example from
 NAS group variables. Review the enabled repository allowlist and the exact
 upstream-final OpenZFS RPM release on every run. Keep the existing `zfs-testing`
 source for ZFS and DKMS. Do not choose a lower version or a release candidate.
+Cross-name replacements are denied by default. If RPM metadata declares an
+intentional rename, review it and list the old and new package names under
+`nas_update.obsoletes` for this run only. The replacement must be unique,
+match the installed version's Obsoletes dependency and preserve architecture.
+Review the exact `obsoleted` pairs in the staged transactions. This cannot
+authorize pruning install-only packages or dropping a package without replacement.
 Map each Talos node IP in `10.3.0.0/24` to its unique current iSCSI initiator
 IQN. Obtain these from the node configuration, not by guessing from socket
 order. Update the map after reprovisioning a node. Keep all host-specific
@@ -53,7 +62,8 @@ target stack must match. No changes on either node ends the run.
 
 For a nonempty transaction, review the following evidence and set the
 corresponding fields in `<run-id>.review.json` to `true` **only after verifying
-each item**. These are operator attestations; the playbook cannot establish
+each item**. Leave `client_storage` false until after `verify`.
+These are operator attestations; the playbook cannot establish
 them from a healthy service status. Refresh the evidence if the file is older
 than a day or conditions change.
 
@@ -83,9 +93,15 @@ or authorization by itself. Do not chain the commands.
    Pacemaker; ZFS generates the exports. A moved VIP is not sufficient.
 3. `just ansible nas-update verify` samples client recovery twice on the new
    active. Repeat if clients need more time. Never repeat the handoff just
-   to retry verification. Check SMB reconnects and application health.
+   to retry verification. Check SMB reconnects and application health. Confirm
+   NFS I/O and client-visible iSCSI identities, capacities, expected access mode
+   and data against the pre-handoff devices. Only then set `client_storage`
+   to `true` in the review file. A logged-in session exposed a read-only 32 KiB
+   placeholder instead of the 256 MiB lab LUN until a targeted client rescan.
+   Never rescan or write to a production device just to pass this check.
 4. `just ansible nas-update finish <finish-token>` requires separate approval.
-   It repeats the client checks and updates only the former active. Leave it
+   It requires the review refreshed after `verify`, repeats the server-side
+   client checks and updates only the former active. Leave it
    in standby. Confirm the final report, retain the private evidence and
    arrange separately approved cleanup of that run's staged caches.
 
@@ -141,7 +157,9 @@ access and protect restored credentials. Never attach the production SAS
 shelf. Use a private bridge without an uplink, controlled package access,
 disposable virtual disks and a lab-only SCSI target supporting persistent
 reservations. Use isolated equivalents of cluster fencing, pool, VIP, NFS,
-SMB, LIO and clients with private lab identities.
+SMB, LIO and clients with private lab identities. Quarantine copied CIB and
+generated ZFS export definitions before starting the lab services. Compare
+the complete export list with mounted lab datasets, not just the test export.
 
 Exercise both directions, including failed builds, one-shot fallback, a
 lost guest, interrupted controller, failed transfer, delayed reconnects,

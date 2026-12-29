@@ -79,3 +79,11 @@
       clients: "{{ _nas_snapshot.clients }}"
   vars:
     result: "{{ _nas_result.stdout | from_json }}"
+
+- name: Require a fresh storage review before releasing the former active
+  ansible.builtin.debug:
+    msg: >-
+      Check the expected iSCSI LUN identities, capacities, write access and data
+      on the clients, and verify NFS I/O. Only then set client_storage to true
+      in the review file. A reconnected session can still expose the wrong disk.
+  when: nas_phase == 'verify'

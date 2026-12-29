@@ -7,7 +7,7 @@
       - "{{ lookup('ansible.builtin.file', role_path ~ '/files/packages.py') }}"
     stdin: >-
       {{ dict(operation=_nas_operation, node=_nas_node, active=_nas_snapshot.active, run=_nas_run.id,
-              config=dict(repos=_nas_config.repos, zfs_release=_nas_config.zfs_release),
+              config=dict(repos=_nas_config.repos, zfs_release=_nas_config.zfs_release, obsoletes=_nas_config.obsoletes | default({})),
               old=old.kernel, old_zfs=old.zfs, digest=_nas_run.digests[_nas_node] | default(''),
               kernel=old.kernel if _nas_operation == 'fallback' else (_nas_run.targets['kernel-core'] | default('')) ~ '.x86_64',
               zfs=_nas_run.targets.zfs | default('')) | to_json }}

@@ -134,6 +134,9 @@ def journal(root, request):
             evidence = json.loads(review.read_text())
             for key in REVIEW:
                 require(evidence.get(key) is True, f"Review required: {key}")
+            if phase == "finish":
+                require(evidence.get("client_storage") is True and review.stat().st_mtime >= run["verified_at"],
+                        "Confirm client-visible storage after verification before updating the former active")
         run["busy"] = phase
     else:
         require(run["id"] == request["run"]["id"] and run.get("busy", run.get("next")) == phase,
@@ -143,7 +146,7 @@ def journal(root, request):
             changed = prepare_result(run, request["staged"])
             (root / (run["id"] + ".packages.json")).write_text(json.dumps(request["staged"], indent=2))
             if changed:
-                review = dict.fromkeys(REVIEW, False)
+                review = dict.fromkeys((*REVIEW, "client_storage"), False)
                 (root / (run["id"] + ".review.json")).write_text(json.dumps(review, indent=2))
             following = "standby" if changed else "done"
         else:
@@ -151,6 +154,8 @@ def journal(root, request):
         run["nodes"] = snapshot["nodes"]
         if phase == "handoff":
             run["clients"] = request["baseline"]
+        if phase == "verify":
+            run["verified_at"] = time.time()
         run.pop("busy", None)
         run["next"] = following
         run["approval"] = "" if following in ("verify", "done") else f"{following}-{run['id']}"

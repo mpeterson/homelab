@@ -3,12 +3,13 @@
   ansible.builtin.assert:
     that:
       - groups.get('nas_nodes', []) | length == 2
+      - groups.nas_nodes | map('extract', hostvars) | map(attribute='ansible_connection', default='ssh') | difference(['ssh']) | length == 0
       - ansible_limit is not defined
       - (ansible_run_tags | default([]) | list | difference(['all'])) | length == 0
       - not (ansible_skip_tags | default([]))
       - nas_phase in ['inspect', 'prepare', 'standby', 'handoff', 'verify', 'finish']
       - not ansible_check_mode or nas_phase == 'inspect'
-    fail_msg: Use the full nas_nodes inventory without limits, tags or skipped tasks. Check mode supports inspect only.
+    fail_msg: Use the full SSH nas_nodes inventory without limits, tags or skipped tasks. Check mode supports inspect only.
 
 - name: Map short cluster names to inventory hosts
   ansible.builtin.set_fact:

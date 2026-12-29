@@ -57,6 +57,23 @@ def set_default(kernel):
     require(read("grubby", "--default-kernel") == image, "GRUB default did not persist")
 
 
+def replacements(query, installs, removes, installonly, approved):
+    new = {(p.name, p.arch): p for p in installs}
+    obsoleted = {}
+    for old in removes:
+        require(old.name not in installonly and not any(str(p).split()[0] in installonly for p in old.provides),
+                f"Kernel or install-only pruning: {old}")
+        replacement = new.get((old.name, old.arch))
+        if replacement is not None:
+            require(replacement > old, f"Reinstall or downgrade: {old}")
+            continue
+        matches = list(query.filter(pkg=installs).filter(obsoletes=query.filter(pkg=[old])))
+        require(len(matches) == 1 and approved.get(old.name) == matches[0].name
+                and old.arch == matches[0].arch, f"Unapproved package removal: {old} -> {list(map(str, matches))}")
+        obsoleted[str(old)] = str(matches[0])
+    return obsoleted
+
+
 def transaction(base, stage, config, prepare):
     import rpm
 
@@ -87,11 +104,7 @@ def transaction(base, stage, config, prepare):
     changed = base.resolve()
     installs = sorted(base.transaction.install_set, key=str) if changed else []
     removes = sorted(base.transaction.remove_set, key=str) if changed else []
-    new = {(p.name, p.arch): p for p in installs}
-    for old in removes:
-        replacement = new.get((old.name, old.arch))
-        require(replacement is not None and replacement > old and old.name not in base.conf.installonlypkgs,
-                f"Unapproved removal, downgrade or kernel pruning: {old}")
+    obsoleted = replacements(query, installs, removes, base.conf.installonlypkgs, config.get("obsoletes", {}))
     installed = list(query.installed())
     targets = {}
     for name in ("kernel-core", "kernel-devel", "kernel-modules", "zfs", "zfs-dkms", "pacemaker",
@@ -123,7 +136,7 @@ def transaction(base, stage, config, prepare):
                 digest.update(chunk)
         files[str(p)] = [p.reponame, digest.hexdigest()]
     return dict(before=fingerprint(sorted(map(str, installed))), targets=targets,
-                install=files, replace=list(map(str, removes)))
+                install=files, replace=list(map(str, removes)), obsoleted=obsoleted)
 
 
 def execute(request):

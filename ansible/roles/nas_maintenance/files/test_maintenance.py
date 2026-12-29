@@ -1,12 +1,15 @@
 import json
+import os
 import tempfile
+import time
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
-from guard import assess, connections, digest, journal, prepare_result
-from packages import local_standby
+from guard import REVIEW, assess, connections, digest, journal, prepare_result
+from packages import local_standby, replacements
 from probe import clients, cluster
 
 
@@ -24,6 +27,46 @@ def sample():
 
 
 class MaintenanceTests(unittest.TestCase):
+    def test_renames_require_inventory_approval_and_a_matching_rpm_obsoletes(self):
+        old = SimpleNamespace(name="samba-common-libs", arch="x86_64", provides=[])
+        new = SimpleNamespace(name="samba-ndr-libs", arch="x86_64")
+        approved = {old.name: new.name}
+        query = Mock()
+        match = query.filter.return_value.filter
+        match.return_value = [new]
+        with self.assertRaisesRegex(ValueError, "Unapproved"):
+            replacements(query, [new], [old], [], {})
+        self.assertEqual(replacements(query, [new], [old], [], approved), {str(old): str(new)})
+        for matches in ([], [new, new]):
+            match.return_value = matches
+            with self.assertRaisesRegex(ValueError, "Unapproved"):
+                replacements(query, [new], [old], [], approved)
+        old.provides = ["installonlypkg(kernel)"]
+        with self.assertRaisesRegex(ValueError, "pruning"):
+            replacements(query, [new], [old], ["installonlypkg(kernel)"], approved)
+
+    def test_finish_needs_fresh_storage_review_even_with_reconnected_sessions(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            snapshot = assess(sample())
+            run = dict(snapshot, id="lab", next="verify", config=digest({}))
+            (root / "current.json").write_text(json.dumps(run))
+            review = root / "lab.review.json"
+            evidence = dict.fromkeys(REVIEW, True)
+            review.write_text(json.dumps(dict(evidence, client_storage=True)))
+            now = int(time.time())
+            os.utime(review, (now - 2, now - 2))
+            with patch("guard.time.time", return_value=now - 1):
+                run = journal(root, dict(action="end", phase="verify", run=run, snapshot=snapshot))
+            claim = dict(action="claim", phase="finish", approval=run["approval"], config={}, run=run)
+            with self.assertRaisesRegex(ValueError, "client-visible"):
+                journal(root, claim)
+            review.write_text(json.dumps(evidence))
+            with self.assertRaisesRegex(ValueError, "client-visible"):
+                journal(root, claim)
+            review.write_text(json.dumps(dict(evidence, client_storage=True)))
+            journal(root, claim)
+
     def test_connections_require_both_protocol_evidence_and_vip(self):
         sockets = """0 0 10.3.0.9:2049 10.3.0.34:1
 0 0 10.3.0.9:2049 10.3.0.34:2
