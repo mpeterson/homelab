@@ -4,12 +4,15 @@
 it is not an update command. This workflow targets the two AlmaLinux 9 guests
 sharing the `nibbler` pool, not arbitrary Pacemaker clusters.
 
-**Use manual approval and a planned workload outage for the first cycle.**
+**Use manual approval and a planned workload outage for transfers.**
 The [first rehearsal](https://github.com/mpeterson/homelab/issues/1202#issuecomment-8181303820)
 exposed a read-only 32 KiB placeholder during live iSCSI reconnection. Cleanly
 detach clients before moving service and keep them offline until every real
 LUN is mapped. This avoids depending on seamless recovery; it does not fix
 [live failover](https://github.com/mpeterson/homelab/issues/1208).
+The [production incident](https://github.com/mpeterson/homelab/issues/1208#issuecomment-8216860318)
+also affected already-mounted sessions. Pod readiness and a later correct
+server mapping did not prove that the initiator had recovered.
 In the lab, a kernel NFS export reference survived the final unmount.
 The ZFS agent's first export failed with a busy dataset and triggered fencing.
 Require a demonstrated safe release and recovery path before production
@@ -56,6 +59,8 @@ device visibility, exports, boot state, blocked NFSD threads and connected
 clients. Missing or ambiguous evidence is not success. Inspect reports
 unconfirmed clients even without the private IQN map; prepare requires it.
 Pacemaker's designated controller is not proof of storage ownership.
+Inspection accepts an eligible, empty peer. Normal maintenance requires a
+persistent standby and matching cluster configuration on both nodes.
 
 `prepare stage` explicitly authorizes metadata and package downloads on both
 nodes, not installation. It resolves full DNF upgrades, retains install-only
@@ -105,6 +110,61 @@ The incident plan is to keep the current owner serving, leave workloads
 running and stop on any unexpected change. Use the normal manual `standby`
 command below. The run ends after verifying the standby, with no handoff
 token. A later transfer requires a new preparation and full review.
+
+### Isolated recovery after an unplanned transfer
+
+An older Pacemaker can reject the owner's newer CIB feature set yet still
+report itself online with obsolete placement or standby state. Never accept
+one of two conflicting live views as a normal preflight. Do not change the
+CIB version, disable fencing or force a pool import.
+
+This manual path is only for the **former owner** after a completed
+standby-only run. It does not perform a transfer or stop workloads.
+Use the original controller and inventory; remove any old incident boot
+exception. Retain the original journal, transaction file and RPM cache.
+
+1. Independently verify the serving owner, current configuration, quorum,
+   reservations, pool, VIP, all real LUNs and workload I/O. Confirm the
+   other node has no pool, mounts, VIP, targets, kernel exports or clients.
+   Record persistent standby for that node on the owner. If and only if
+   isolation is approved and safe, run `pcs cluster disable` and
+   `pcs cluster stop` **locally on the empty peer only**, never `--all`.
+   Confirm both units inactive and disabled and the owner still serving.
+2. Run `just ansible nas-update recover-plan <completed-run-id>`. This
+   verifies the original signed transaction against installed packages,
+   checks the offline CIB cannot supersede the owner's and simulates a
+   standby join. Only monitors and unfencing on the joining peer are allowed.
+   A new journal and review file capture the current baseline. Compare
+   `identity` and `clients` in `current.json` with independent PV, zvol,
+   serial, capacity, target, initiator, placement and mounted-device evidence.
+   Account explicitly for replaced ephemeral volumes and moved workloads.
+   Do not approve unexplained differences or edit the archived journal.
+3. Complete the standby-only reviews for this new run. For compatibility,
+   verify the isolated upgrade to the **same** serving stack, not mixed
+   cluster operation. Confirm `isolated_recovery`, `reconciled_mappings`
+   and `workloads_healthy` only after those checks. Leave `automatic` and
+   `rejoin` false. Run `just ansible nas-update recover <recover-token>`.
+   If stale ZFS rules remain, they must match the owner's generated rules
+   and mounted shared datasets, with no local paths or other exports.
+   The role moves the file to `/etc/exports.d/zfs.exports.<run-id>.saved`,
+   checks its SHA-256 and runs `exportfs -ra` only on the isolated peer.
+   Keep the saved file for diagnosis. Do not restore it on an empty node;
+   ZFS generates the shares on the next authorized ownership change.
+   The role installs and boots with cluster services disabled, verifies
+   the target stack, commits the default and stops.
+4. Recheck the candidate, boot/import settings, multipath, reservations,
+   owner and clients. Only then set `rejoin` true in the fresh review and
+   run `just ansible nas-update rejoin <rejoin-token>`. This repeats the
+   simulation and starts local cluster services in persistent standby.
+   Both nodes must agree on the owner's CIB configuration, generation,
+   placement, fencing and service before restoring startup at boot.
+   A failed join may leave services running but disabled: inspect both
+   views immediately; do not blindly stop, restart or clear standby.
+5. Verify both registrations on every shared device and current application
+   I/O. The run ends without a handoff token. Restoring eligibility is
+   separate: obtain approval, simulate clearing standby on a fresh private
+   CIB copy, reject any service movement or fencing and verify both views
+   and clients again afterward. Never trigger failback as a health check.
 
 ## Manual approvals (default)
 

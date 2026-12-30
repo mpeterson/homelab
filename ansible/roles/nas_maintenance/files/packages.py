@@ -24,9 +24,22 @@ def fingerprint(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
 
 
-def local_standby(node, active):
+def local_standby(node, active, isolated_vip=None):
     import xml.etree.ElementTree as ET
 
+    if isolated_vip:
+        require(read("hostname", "-s") == node and node != active
+                and all(read("systemctl", "show", "-p", "ActiveState", "--value", unit) == "inactive"
+                        and read("systemctl", "show", "-p", "UnitFileState", "--value", unit) == "disabled"
+                        for unit in ("pacemaker", "corosync"))
+                and not read("zpool", "list", "-H") and not read("exportfs", "-v")
+                and not any(a["local"] == isolated_vip for dev in json.loads(read("ip", "-j", "-4", "addr", "show"))
+                            for a in dev["addr_info"])
+                and not list(Path("/sys/kernel/config/target/iscsi").glob("*/tpgt_*"))
+                and not read("ss", "-Hnt", "state", "established",
+                             "( sport = :2049 or sport = :3260 or sport = :445 or sport = :139 )"),
+                "Isolated standby is no longer offline and empty")
+        return
     root = ET.fromstring(read("crm_mon", "-1", "--output-as=xml"))
     nodes = {n.attrib["name"]: n for n in root.findall("nodes/node")}
     require(read("hostname", "-s") == node and set(nodes) == {node, active}
@@ -161,7 +174,7 @@ def execute(request):
                 return dict(plan=plan, digest=fingerprint(plan))
             require(fingerprint(plan) == request["digest"], "Installed packages or approved transaction changed")
             if phase == "apply" and plan["install"]:
-                local_standby(node, request["active"])
+                local_standby(node, request["active"], request.get("isolated_vip"))
                 try:
                     base.do_transaction()
                 finally:
@@ -171,7 +184,7 @@ def execute(request):
                     boot_entry(kernel, plan["targets"]["zfs"])
         return {"changed": bool(plan["install"]) and phase == "apply"}
 
-    local_standby(node, request["active"])
+    local_standby(node, request["active"], request.get("isolated_vip"))
     kernel = request["kernel"]
     entry = boot_entry(kernel, request["zfs"])
     if phase == "arm":

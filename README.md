@@ -95,8 +95,8 @@ just ansible dns
 
 `nas` configures Samba. `nas-update` defaults to a read-only inspection of
 both NAS nodes. Follow the [rolling NAS maintenance runbook](ansible/roles/nas_maintenance/README.md)
-for staged package review, a planned workload outage and verified client
-recovery. Manual approval is the default; automatic execution requires a
+for staged package review, planned transfers and isolated standby recovery.
+Manual approval is the default; automatic execution requires a
 reviewed workload controller.
 
 Pass Ansible options after the recipe, or override the inventory path when

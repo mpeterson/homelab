@@ -7,6 +7,8 @@
       - "{{ lookup('ansible.builtin.file', role_path ~ '/files/probe.py') }}"
     stdin: >-
       {{ dict(initiators=_nas_config.initiators | default({}),
+              offline=_nas_run.standby if _nas_phase | default('') in ['recover-plan', 'recover', 'rejoin'] and _nas_step != 'rejoined' else none,
+              vip=_nas_run.identity.vip | default(''),
               check_release=_nas_step in ['released', 'eligible']) | to_json }}
   delegate_to: "{{ item }}"
   become: true

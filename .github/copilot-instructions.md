@@ -87,6 +87,10 @@ the Pacemaker DC or inventory order. Update the explicit standby only. Use
 manual phase approvals for the first production run. `--automatic` requires
 explicit whole-run approval and a pinned local workload controller. A manual
 standby-only risk acceptance is run-specific and ends without a handoff token.
+For an incompatible former owner after a standby-only run, use manual
+`recover-plan`, `recover` and `rejoin` only after confirming the owner and
+isolating the empty peer. Preserve stale ZFS shares, verify current mappings,
+and require matching CIBs before restoring boot startup. Eligibility is separate.
 All handoffs require a planned outage: capture clients before detach, check both nodes are
 quiet through handoff, release cached NFSD exports only after quiescence,
 verify idle ZFS mounts, compare all LUN mappings before resuming workloads and

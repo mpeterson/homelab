@@ -33,6 +33,13 @@
     loop_var: _nas_member
   when: _nas_phase == 'prepare'
 
+- name: Verify the previously staged transaction on the isolated former owner
+  ansible.builtin.include_tasks: packages.yaml
+  vars:
+    _nas_operation: check
+    _nas_node: "{{ _nas_run.standby }}"
+  when: _nas_phase in ['recover-plan', 'recover']
+
 - name: Revalidate both staged transactions before the first change
   ansible.builtin.include_tasks: packages.yaml
   vars:
@@ -72,14 +79,19 @@
 - name: Update only the verified non-serving host
   ansible.builtin.include_tasks: update.yaml
   vars:
-    _nas_node: "{{ _nas_run.standby if _nas_phase == 'standby' else _nas_run.active }}"
-  when: _nas_phase in ['standby', 'finish']
+    _nas_node: "{{ _nas_run.active if _nas_phase == 'finish' else _nas_run.standby }}"
+  when: _nas_phase in ['standby', 'finish', 'recover']
+
+- name: Rejoin the verified peer in persistent standby only
+  ansible.builtin.include_tasks: rejoin.yaml
+  when: _nas_phase == 'rejoin'
 
 - name: Persist successful phase and next approval
   ansible.builtin.command:
     argv: ["{{ ansible_playbook_python }}", "{{ _nas_guard }}"]
     stdin: >-
-      {{ dict(action='end', phase=_nas_phase, run=_nas_run, snapshot=_nas_snapshot, staged=_nas_staged) | to_json }}
+      {{ dict(action='end', phase=_nas_phase, run=_nas_run, snapshot=_nas_snapshot, staged=_nas_staged,
+              approval=_nas_approval, automatic=_nas_automatic, config=_nas_config) | to_json }}
   register: _nas_result
   changed_when: false
 
@@ -93,10 +105,11 @@
     msg:
       next_phase: "{{ result.next }}"
       approval: "{{ result.approval }}"
-      transactions: "~/.local/state/homelab/nas-update/{{ result.id }}.packages.json"
+      transactions: "~/.local/state/homelab/nas-update/{{ result.source | default(result.id) }}.packages.json"
       review: "~/.local/state/homelab/nas-update/{{ result.id }}.review.json"
       active: "{{ _nas_snapshot.active }}"
       standby: "{{ _nas_snapshot.standby }}"
+      isolation: "{{ result.isolation | default({}) }}"
       clients: "{{ _nas_snapshot.clients | dict2items | rejectattr('key', 'equalto', 'attachments') | items2dict }}"
   vars:
     result: "{{ _nas_result.stdout | from_json }}"
@@ -112,4 +125,7 @@
            else 'Stop workloads, unmount storage and log out all clients cleanly. Keep them stopped through handoff.' }}
       handoff: LUN mappings match. Resume the original clients and workloads, then run verify.
       verify: Confirm normal application I/O, then set workloads_healthy in the review file before finish.
+      recover-plan: Reconcile the current mapping and client baseline with independent workload evidence before approving recovery.
+      recover: Verify the isolated boot, multipath and reservations before approving rejoin.
+      rejoin: Verify both registrations on every device. The peer remains in standby; eligibility is a separate operation.
   when: not _nas_automatic and _nas_phase in instructions

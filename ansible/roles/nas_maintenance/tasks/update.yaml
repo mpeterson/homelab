@@ -7,6 +7,54 @@
 - name: Claim the node update
   ansible.builtin.include_tasks: claim.yaml
 
+- name: Reconcile generated shares only on the isolated standby
+  when: _nas_phase == 'recover'
+  block:
+    - name: Check the exact reviewed ZFS export file before moving it
+      ansible.builtin.stat:
+        path: /etc/exports.d/zfs.exports
+        checksum_algorithm: sha256
+      register: _nas_exports
+      delegate_to: "{{ _nas_hosts[_nas_node] }}"
+      become: true
+      when: _nas_snapshot.isolation.generated is not none
+      failed_when: not _nas_exports.stat.isreg or _nas_exports.stat.checksum != _nas_run.isolation.generated.sha256
+    - name: Preserve matching stale ZFS exports outside the active configuration
+      ansible.builtin.command:
+        argv: [mv, --no-clobber, /etc/exports.d/zfs.exports, "/etc/exports.d/zfs.exports.{{ _nas_run.id }}.saved"]
+      delegate_to: "{{ _nas_hosts[_nas_node] }}"
+      become: true
+      when: _nas_snapshot.isolation.generated is not none
+      changed_when: true
+    - name: Verify the preserved file before reconciling exportfs
+      ansible.builtin.stat:
+        path: "/etc/exports.d/zfs.exports.{{ _nas_run.id }}.saved"
+        checksum_algorithm: sha256
+      register: _nas_saved
+      delegate_to: "{{ _nas_hosts[_nas_node] }}"
+      become: true
+      when: _nas_snapshot.isolation.generated is not none
+      failed_when: not _nas_saved.stat.isreg or _nas_saved.stat.checksum != _nas_run.isolation.generated.sha256
+    - name: Confirm the old export source is no longer active
+      ansible.builtin.stat:
+        path: /etc/exports.d/zfs.exports
+      register: _nas_source
+      delegate_to: "{{ _nas_hosts[_nas_node] }}"
+      become: true
+      when: _nas_snapshot.isolation.generated is not none
+      failed_when: _nas_source.stat.exists
+    - name: Reconcile the isolated peer's empty NFS export table
+      ansible.builtin.command:
+        argv: [exportfs, -ra]
+      delegate_to: "{{ _nas_hosts[_nas_node] }}"
+      become: true
+      when: _nas_snapshot.isolation.generated is not none
+      changed_when: true
+    - name: Require unchanged peer service and an empty local export table
+      ansible.builtin.include_tasks: observe.yaml
+      vars:
+        _nas_step: isolated
+
 - name: Apply the reviewed local package set
   ansible.builtin.include_tasks: packages.yaml
   vars:
@@ -30,7 +78,7 @@
     - name: Reboot only the empty standby
       ansible.builtin.reboot:
         reboot_timeout: 600
-        test_command: pcs status wait 30
+        test_command: "{{ 'systemctl is-active nfs-server' if _nas_phase == 'recover' else 'pcs status wait 30' }}"
       become: true
       delegate_to: "{{ _nas_hosts[_nas_node] }}"
     - name: Validate the booted stack and peer service
@@ -51,7 +99,7 @@
         - name: Return the standby to the fallback boot
           ansible.builtin.reboot:
             reboot_timeout: 600
-            test_command: pcs status wait 30
+            test_command: "{{ 'systemctl is-active nfs-server' if _nas_phase == 'recover' else 'pcs status wait 30' }}"
           become: true
           delegate_to: "{{ _nas_hosts[_nas_node] }}"
         - name: Verify recovered standby isolation
