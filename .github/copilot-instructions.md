@@ -85,8 +85,9 @@ just ansible dns
 `ansible/roles/nas_maintenance/README.md`. Never infer storage ownership from
 the Pacemaker DC or inventory order. Update the explicit standby only. Use
 manual phase approvals for the first production run. `--automatic` requires
-explicit whole-run approval and a pinned local workload controller. Both modes
-require a planned outage: capture clients before detach, check both nodes are
+explicit whole-run approval and a pinned local workload controller. A manual
+standby-only risk acceptance is run-specific and ends without a handoff token.
+All handoffs require a planned outage: capture clients before detach, check both nodes are
 quiet through handoff, release cached NFSD exports only after quiescence,
 verify idle ZFS mounts, compare all LUN mappings before resuming workloads and
 verify NFS/iSCSI source IPs, target/initiator pairs and application recovery

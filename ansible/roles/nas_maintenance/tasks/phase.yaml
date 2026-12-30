@@ -106,7 +106,10 @@
     msg: "{{ instructions[_nas_phase] }}"
   vars:
     instructions:
-      standby: Stop workloads, unmount storage and log out all clients cleanly. Keep them stopped through handoff.
+      standby: >-
+        {{ 'Standby-only run complete. Leave clients and the active owner unchanged.'
+           if (_nas_result.stdout | from_json).standby_only | default(false)
+           else 'Stop workloads, unmount storage and log out all clients cleanly. Keep them stopped through handoff.' }}
       handoff: LUN mappings match. Resume the original clients and workloads, then run verify.
       verify: Confirm normal application I/O, then set workloads_healthy in the review file before finish.
   when: not _nas_automatic and _nas_phase in instructions

@@ -10,8 +10,8 @@ import time
 import uuid
 
 
-REVIEW = ("backups_and_console", "fencing_and_reservations", "rolling_compatibility",
-          "boot_and_import_safety", "maintenance_window", "incident_release_plan")
+COMMON_REVIEW = ("fencing_and_reservations", "rolling_compatibility", "boot_and_import_safety", "maintenance_window")
+REVIEW = (*COMMON_REVIEW, "backups_and_console", "incident_release_plan")
 
 
 def require(condition, message):
@@ -143,7 +143,14 @@ def journal(root, request):
             review = root / (run["id"] + ".review.json")
             require(0 <= time.time() - review.stat().st_mtime <= 86400, "Refresh maintenance window evidence")
             evidence = json.loads(review.read_text())
-            for key in REVIEW:
+            required = REVIEW
+            if "standby_only" in evidence:
+                require(phase == "standby" and not request.get("automatic") and evidence.get("automatic") is False
+                        and evidence["standby_only"] == run["id"], "Standby-only review requires this manual run")
+                required = (*COMMON_REVIEW, "os_backups_and_console", "accept_unprotected_shared_data",
+                            "keep_active_serving")
+                run["standby_only"] = True
+            for key in required:
                 require(evidence.get(key) is True, f"Review required: {key}")
             if request.get("automatic"):
                 require(evidence.get("automatic") is True, "Automatic execution was not approved")
@@ -169,6 +176,8 @@ def journal(root, request):
         run["nodes"] = snapshot["nodes"]
         if phase == "standby":
             run["clients"] = snapshot["clients"]
+            if run.get("standby_only"):
+                following = "done"
         if phase == "verify":
             run["verified_at"] = time.time()
         run.pop("busy", None)

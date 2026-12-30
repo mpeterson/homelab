@@ -82,6 +82,30 @@ than a day or conditions change.
 | `maintenance_window` | Confirm identities, client impact, recovery owner and stop conditions. Freeze competing maintenance, provisioning and changes to the resource set. Check pool errors, scrub/resilver, latency and service I/O. |
 | `incident_release_plan` | Confirm no active incident or an explicitly approved release procedure for the existing NFSD fault. Review the installed ZFS agent's forced import/export behavior and stop timeouts before allowing handoff. |
 
+### Standby only, without a handoff
+
+When independent shared-data protection is unavailable, the operator may
+explicitly accept that risk **for the manual standby update only**. Both
+machines can access the shelf, so this is not risk-free. Keep
+`backups_and_console`, `incident_release_plan`, `automatic` and
+`workloads_healthy` false. Complete the other four reviews as usual. Add
+these fields to the private review file only after confirming each item:
+
+```json
+{
+  "standby_only": "<run-id>",
+  "os_backups_and_console": true,
+  "accept_unprotected_shared_data": true,
+  "keep_active_serving": true
+}
+```
+
+All OS backup, boot record, console and recovery requirements still apply.
+The incident plan is to keep the current owner serving, leave workloads
+running and stop on any unexpected change. Use the normal manual `standby`
+command below. The run ends after verifying the standby, with no handoff
+token. A later transfer requires a new preparation and full review.
+
 ## Manual approvals (default)
 
 Use each phase's **own** printed approval value, after obtaining approval
@@ -232,7 +256,7 @@ safety property remains unproven. Future maintenance does not require a lab.
 For [#1202](https://github.com/mpeterson/homelab/issues/1202), confirm the
 selected AlmaLinux kernel includes [ALSA-2025:20518](https://errata.almalinux.org/9/ALSA-2025-20518.html)
 or a superseding fix. The RPM floor alone is not proof. Only after approval
-of the incident release plan, `nas_update.callback_incident_boot` may name
+of the incident release plan or a standby-only hold, `nas_update.callback_incident_boot` may name
 the affected active boot ID from inspection. It permits only the known
 `nfsd4_shutdown_callback` wait on that boot during standby maintenance,
 never a handoff with a blocked owner or an arbitrary blocked thread.

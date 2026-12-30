@@ -245,6 +245,37 @@ class MaintenanceTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "digest"):
                 prepare_result(run, staged)
 
+    def test_standby_only_acceptance_is_run_bound_and_never_issues_handoff_approval(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            snapshot = assess(sample())
+            run = dict(snapshot, id="lab", next="standby", approval="standby-lab", config=digest({}))
+            (root / "current.json").write_text(json.dumps(run))
+            claim = dict(action="claim", phase="standby", approval=run["approval"], config={}, run=run)
+            review = root / "lab.review.json"
+            evidence = dict.fromkeys(REVIEW, True)
+            evidence.update(backups_and_console=False, incident_release_plan=False, automatic=False,
+                            standby_only="lab", os_backups_and_console=True, accept_unprotected_shared_data=True,
+                            keep_active_serving=True)
+            for field in ("os_backups_and_console", "accept_unprotected_shared_data", "keep_active_serving",
+                          "fencing_and_reservations", "boot_and_import_safety", "rolling_compatibility", "maintenance_window"):
+                review.write_text(json.dumps({**evidence, field: False}))
+                with self.assertRaisesRegex(ValueError, field):
+                    journal(root, claim)
+            review.write_text(json.dumps(dict(evidence, standby_only="another-run")))
+            with self.assertRaisesRegex(ValueError, "Standby-only"):
+                journal(root, claim)
+            review.write_text(json.dumps(evidence))
+            with self.assertRaisesRegex(ValueError, "Standby-only"):
+                journal(root, dict(claim, automatic=True))
+            journal(root, claim)
+            review.write_text(json.dumps(dict.fromkeys(REVIEW, True)))
+            result = journal(root, dict(claim, action="end", snapshot=snapshot))
+            self.assertEqual((result["next"], result["approval"]), ("done", ""))
+            self.assertTrue(json.loads((root / "lab.json").read_text())["standby_only"])
+            with self.assertRaisesRegex(ValueError, "Unexpected phase"):
+                journal(root, dict(claim, phase="handoff", approval="handoff-lab"))
+
     def test_review_and_approval_are_required_before_claiming_writes(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
