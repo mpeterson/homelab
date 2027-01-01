@@ -22,7 +22,7 @@ auto_install = true
 "pipx:ansible-core" = { version = "2.22.1", uvx = "true", uvx_args = "--python 3.13 --with jmespath==1.0.1" }
 "npm:markdownlint-cli2" = "0.25.0"
 "npm:json5" = "2.2.3"
-"npm:renovate" = { version = "45.56.4", trust_policy_excludes = ["@yarnpkg/libzip@3.2.2"] }
+"npm:renovate" = { version = "45.57.0", trust_policy_excludes = ["@yarnpkg/libzip@3.2.2"] }
 
 [env]
 # Ensure just uses unstable features (needed for mod support)
