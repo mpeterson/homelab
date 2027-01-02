@@ -20,7 +20,7 @@ spec:
       value: app-template@5.5.2
     - name: Image
       # renovate: datasource=docker depName=ghcr.io/n8n-io/n8n
-      value: ghcr.io/n8n-io/n8n:3.8.5@sha256:68e7eb2fa5957c179c9b5f75afa0c9b83e5f94e96d295df4ee22191af916b176
+      value: ghcr.io/n8n-io/n8n:3.8.6@sha256:592fd649373ab832def7de269a7cbfa9b623c49172ce686d4cd995463b4b2335
 
   syncPolicy:
     syncOptions:
