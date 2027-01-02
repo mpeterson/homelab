@@ -1,0 +1,7 @@
+---
+- name: Coordinate one maintenance phase for the NAS pair
+  hosts: localhost
+  gather_facts: false
+  any_errors_fatal: true
+  roles:
+    - nas_maintenance

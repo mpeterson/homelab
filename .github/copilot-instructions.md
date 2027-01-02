@@ -77,8 +77,27 @@ set `ANSIBLE_INVENTORY` to use another file or directory.
 just ansible install
 just ansible inventory
 just ansible nas
+just ansible nas-update
 just ansible dns
 ```
+
+`nas` is Samba-only. `nas-update` defaults to read-only inspection; see
+`ansible/roles/nas_maintenance/README.md`. Never infer storage ownership from
+the Pacemaker DC or inventory order. Update the explicit standby only. Use
+manual phase approvals for the first production run. `--automatic` requires
+explicit whole-run approval and a pinned local workload controller. A manual
+standby-only risk acceptance is run-specific and ends without a handoff token.
+For an incompatible former owner after a standby-only run, use manual
+`recover-plan`, `recover` and `rejoin` only after confirming the owner and
+isolating the empty peer. Preserve stale ZFS shares, verify current mappings,
+and require matching CIBs before restoring boot startup. Eligibility is separate.
+All handoffs require a planned outage: capture clients before detach, check both nodes are
+quiet through handoff, release cached NFSD exports only after quiescence,
+verify idle ZFS mounts, compare all LUN mappings before resuming workloads and
+verify NFS/iSCSI source IPs, target/initiator pairs and application recovery
+before updating the former active. Keep cross-name RPM replacements
+explicit and backed by DNF Obsoletes metadata.
+Do not attach production SAS devices to the one-time rehearsal lab.
 
 For existing PVE nginx nodes, use `just ansible playbook proxmox_pve/setup.yaml --tags pve_nginx_cert --limit <host>`
 to deploy only the daily certificate checker. PVE owns renewal. The checker
@@ -143,7 +162,8 @@ GPU workers `talos-01` and `talos-02` use NVIDIA Quadro P2000 (Pascal). They req
 
 ### Ansible
 
-`ansible/` handles Proxmox VM provisioning and DNS (bind9 submodule). Not used for in-cluster config.
+`ansible/` handles Proxmox VM provisioning, NAS maintenance, Samba and DNS
+(bind9 submodule). Not used for in-cluster config.
 
 ## Conventions
 

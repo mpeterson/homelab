@@ -1,0 +1,32 @@
+---
+- name: Read each local storage and cluster view
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/python3
+      - -c
+      - "{{ lookup('ansible.builtin.file', role_path ~ '/files/probe.py') }}"
+    stdin: >-
+      {{ dict(initiators=_nas_config.initiators | default({}),
+              offline=_nas_run.standby if _nas_phase | default('') in ['recover-plan', 'recover', 'rejoin'] and _nas_step != 'rejoined' else none,
+              vip=_nas_run.identity.vip | default(''),
+              check_release=_nas_step in ['released', 'eligible']) | to_json }}
+  delegate_to: "{{ item }}"
+  become: true
+  loop: "{{ groups.nas_nodes }}"
+  register: _nas_probes
+  changed_when: false
+  check_mode: false
+
+- name: Validate placement, boot state and expected clients
+  ansible.builtin.command:
+    argv: ["{{ ansible_playbook_python }}", "{{ _nas_guard }}"]
+    stdin: >-
+      {{ dict(action='assess', hosts=dict(_nas_hosts.keys() | zip(_nas_probes.results | map(attribute='stdout') | map('from_json'))),
+              phase=_nas_phase | default(nas_phase), step=_nas_step, run=_nas_run, config=_nas_config) | to_json }}
+  register: _nas_assessed
+  changed_when: false
+  check_mode: false
+
+- name: Record validated observation
+  ansible.builtin.set_fact:
+    _nas_snapshot: "{{ _nas_assessed.stdout | from_json }}"

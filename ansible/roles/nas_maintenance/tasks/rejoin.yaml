@@ -1,0 +1,44 @@
+---
+- name: Claim the verified standby rejoin
+  ansible.builtin.include_tasks: claim.yaml
+
+- name: Start local cluster services without enabling boot yet
+  ansible.builtin.command:
+    argv: [pcs, cluster, start]
+  delegate_to: "{{ _nas_hosts[_nas_run.standby] }}"
+  become: true
+  changed_when: true
+
+- name: Wait for the owner to see the standby rejoin
+  ansible.builtin.command:
+    argv: [crm_mon, "-1", --output-as=xml]
+  delegate_to: "{{ _nas_hosts[_nas_run.active] }}"
+  become: true
+  register: _nas_join
+  changed_when: false
+  until: _nas_join.stdout is search('<node name="' ~ _nas_run.standby ~ '" [^>]*online="true" [^>]*standby="true"')
+  retries: 30
+  delay: 3
+  no_log: true
+
+- name: Require agreement on configuration, standby and all serving resources
+  ansible.builtin.include_tasks: observe.yaml
+  vars:
+    _nas_step: rejoined
+
+- name: Restore local cluster service startup
+  ansible.builtin.command:
+    argv: [pcs, cluster, enable]
+  delegate_to: "{{ _nas_hosts[_nas_run.standby] }}"
+  become: true
+  changed_when: true
+
+- name: Verify both cluster services are active and enabled
+  ansible.builtin.command:
+    argv: [systemctl, show, -p, ActiveState, -p, UnitFileState, "{{ item }}"]
+  loop: [pacemaker, corosync]
+  register: _nas_unit
+  failed_when: _nas_unit.rc != 0 or 'ActiveState=active' not in _nas_unit.stdout_lines or 'UnitFileState=enabled' not in _nas_unit.stdout_lines
+  delegate_to: "{{ _nas_hosts[_nas_run.standby] }}"
+  become: true
+  changed_when: false

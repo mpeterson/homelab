@@ -1,0 +1,62 @@
+---
+- name: Check the former active node's pending transaction before releasing service
+  ansible.builtin.include_tasks: packages.yaml
+  vars:
+    _nas_node: "{{ _nas_run.active }}"
+    _nas_operation: check
+
+- name: Claim the service handoff before changing workload state
+  ansible.builtin.include_tasks: claim.yaml
+  when: _nas_automatic
+
+- name: Quiesce workloads only after a successful standby update
+  ansible.builtin.include_tasks: workloads.yaml
+  vars:
+    _nas_action: quiesce
+  when: _nas_automatic
+
+- name: Recheck the outage after validating the pending transaction
+  ansible.builtin.include_tasks: observe.yaml
+  vars:
+    _nas_step: quiesced
+
+- name: Claim the manually approved service handoff
+  ansible.builtin.include_tasks: claim.yaml
+  when: not _nas_automatic
+
+- name: Release cached NFSD references on the quiesced owner
+  ansible.builtin.command:
+    argv: [exportfs, -f]
+  delegate_to: "{{ _nas_hosts[_nas_run.active] }}"
+  become: true
+  changed_when: true
+  when: _nas_snapshot.clients.cached_exports
+
+- name: Require clear exports and idle ZFS mounts before making the peer eligible
+  ansible.builtin.include_tasks: observe.yaml
+  vars:
+    _nas_step: released
+
+- name: Make the updated standby eligible under existing constraints
+  ansible.builtin.command:
+    argv: [pcs, node, unstandby, "{{ _nas_run.standby }}", "--wait=120"]
+  delegate_to: "{{ _nas_hosts[_nas_run.active] }}"
+  become: true
+  changed_when: true
+
+- name: Stop if eligibility unexpectedly changed placement
+  ansible.builtin.include_tasks: observe.yaml
+  vars:
+    _nas_step: eligible
+
+- name: Place the original active in persistent standby and wait for Pacemaker
+  ansible.builtin.command:
+    argv: [pcs, node, standby, "{{ _nas_run.active }}", "--wait=600"]
+  delegate_to: "{{ _nas_hosts[_nas_run.active] }}"
+  become: true
+  changed_when: true
+
+- name: Confirm exclusive placement and identical LUNs before permitting client recovery
+  ansible.builtin.include_tasks: observe.yaml
+  vars:
+    _nas_step: transferred
